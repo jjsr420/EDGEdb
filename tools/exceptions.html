@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>EDGEdb · Resource evidence</title>
+<style>
+/*EDGE_HUD*/
+main{max-width:1510px;width:93%;margin:auto;padding-bottom:38px}
+.hud-top .status{margin-left:18px}
+.hud-top nav{display:flex;flex-wrap:wrap;gap:21px;font:500 12px var(--mono);text-transform:uppercase}
+.title{display:flex;gap:15px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:20px 0 12px}
+h1{font-size:clamp(26px,3.8vw,49px);margin:0}h1 span,.highlight{color:var(--yellow)}
+h2{text-transform:none;font-size:clamp(19px,2vw,26px);line-height:1.2;margin:10px 0 7px}
+h3{font-size:16px;margin:18px 0 6px;color:var(--cyan)}
+p{margin:5px 0;color:var(--label)}
+label,.tiny,.badge{font:500 11px/1.5 var(--mono);text-transform:uppercase;color:var(--dim);letter-spacing:.06em}
+label{color:var(--label);min-width:0}
+input,select,button{display:block;color:var(--fg);border:1px solid var(--edge);background:var(--panel);border-radius:0;font:600 17px/1.25 var(--body);padding:8px 12px;min-width:0}
+input,select{margin-top:4px;width:100%;height:39px}
+button:enabled:hover{color:var(--cyan);border-color:var(--cyan)}
+button:disabled{color:var(--dim)}
+#tabs{display:flex;border-bottom:1px solid var(--edge)}
+#tabs button{background:none;border:0;border-bottom:3px solid transparent;font:700 17px/1.25 var(--display);text-transform:uppercase;color:var(--label);padding:10px 22px;letter-spacing:.03em}
+#tabs button[aria-pressed=true]{color:var(--yellow);border-color:var(--yellow);background:var(--warn-bg)}
+#tabs button:hover{color:var(--cyan)}
+#tabs b{font:500 13px var(--mono);margin-left:12px;color:var(--cyan)}
+#intro{font-size:18px;margin:14px 0 12px}
+.grid{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:18px;align-items:start}
+.controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:15px;align-items:end;margin-bottom:19px}
+.pager,.row,.buttons{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.pager{padding:8px 11px;background:var(--panel-2);border:1px solid var(--line)}
+.pager button{padding:5px 10px;font:500 14px var(--mono)}
+#count{font:500 12px var(--mono);color:var(--label)}
+#rows button{text-align:left;display:block;width:100%;padding:10px 14px 11px;border:1px solid var(--line);margin-top:6px;overflow-wrap:anywhere}
+#rows button[aria-pressed=true]{border-color:var(--cyan);border-left:4px solid var(--cyan);padding-left:11px;background:var(--accent-bg)}
+#rows button:hover{background:var(--panel-2)}
+#rows strong{display:block;font:600 17px/1.3 var(--body);margin:2px 0}
+#rows small{display:block;color:var(--label);font:400 11px/1.35 var(--mono)}
+#rows .tiny,.badge{color:var(--cyan)}#rows .row .tiny:last-child{color:var(--label)}
+article{background:var(--panel);padding:18px 22px 21px;border:1px solid var(--line);border-top:2px solid var(--yellow);overflow-wrap:anywhere}
+.buttons{justify-content:flex-start}
+.buttons button{font:500 12px var(--mono);text-transform:uppercase}
+.badge{color:var(--yellow)}
+code{display:block;color:var(--label);font-size:12px;margin:4px 0;line-height:1.55}
+.links{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.links a{color:var(--cyan);background:var(--accent-bg);padding:6px 11px;font-weight:600;text-decoration:none;border-left:2px solid var(--cyan)}
+.links a:hover{color:var(--yellow);border-color:var(--yellow)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:13px 0}
+.stats div{background:var(--panel-2);padding:9px 14px}
+.stats strong{font:700 25px/1.25 var(--display);display:block;color:var(--cyan)}
+.stats span{color:var(--label);display:block}
+.note{margin-top:14px;padding-left:12px;border-left:2px solid var(--yellow);font-size:16px}
+#saveMatches{width:100%;margin-top:9px}
+footer{margin-top:17px;padding:10px 0;border-top:1px solid var(--line);font-size:16px;color:var(--label)}
+details{margin-top:10px}
+@media(max-width:920px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #rows{max-height:266px;overflow:auto}
+ article{padding:15px}
+}
+@media(max-width:620px){
+ .hud-top .status{display:none}.hud-top nav{gap:10px}
+ #tabs button{font-size:14px;padding:8px}
+ #tabs b{margin:4px auto 0;display:block}
+ .title label{width:100%}
+ .stats div{padding:6px}.stats strong{font-size:19px}
+ .stats span,.tiny,.badge{font-size:10px;letter-spacing:0}
+ .pager{gap:5px}.pager button{font-size:12px}
+ .controls{grid-template-columns:minmax(0,1fr)}
+ .buttons button{font-size:11px;padding:7px 10px}
+}
+@media print{aside,.controls,.buttons,footer,.links,#tabs,.hud-top nav{display:none}.grid{display:block}article{border:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="hud-top"><div><span class="edge-brand"><b>EDGE</b>core</span><span class="status"><i class="edge-dot"></i>Offline · Phase 3</span></div>
+<nav><a href="../REPORT.html">← Scan report</a><a href="Investigations.html">Investigations ↗</a><a href="Classifications.html">2.51 classifications ↗</a></nav></div>
+<div class="title"><h1>Resource <span>evidence</span></h1>
+<label>Stock build<select id="build"><option value="stock251">Cyberpunk 2077 · 2.51</option><option value="stock25">Cyberpunk 2077 · 2.5</option></select></label></div>
+</header>
+<div id="tabs" role="group" aria-label="Investigation">
+<button id="animation">Vehicle cover <b id="animationCount"></b></button>
+<button id="world">World resources <b id="worldCount"></b></button>
+</div>
+<p id="intro"></p>
+<div class="controls">
+<label>Search records<input id="search" type="search" autocomplete="off" placeholder="Animation, source, rig, ID or variable"></label>
+<label><span id="kindLabel">Point type</span><select id="kind"></select></label>
+<label><span id="filterLabel">Rig association</span><select id="filter"></select></label>
+<button id="reset">Clear filters</button>
+</div>
+<div class="grid">
+<aside>
+<div class="pager"><button id="prev" aria-label="Previous page">←</button><span id="count" role="status"></span><button id="next" aria-label="Next page">→</button></div>
+<div id="rows" aria-label="Results"></div>
+<button id="saveMatches">Save matches as JSON ↓</button>
+</aside>
+<article id="card" aria-label="Selected evidence">
+<div class="row"><div class="badge" id="tag"></div><div class="buttons">
+<button id="text">Save text ↓</button><button class="hud-action" id="json">Save JSON ↓</button></div></div>
+<div id="detail"></div>
+</article></div>
+<footer>Source links open the local explorer. Start <b>Open EDGEdb.cmd</b> first. The saved files include the chosen build and its source snapshot.
+<details><summary>Build identity and reference limits</summary><code id="identity"></code>
+Every physical copy in the stock game and expansion archives counts separately. These comparisons preserve the stored references. Runtime selection, override priority and asset loading remain unverified.</details></footer>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), fmt=x=>x.toLocaleString('en-US');
+const leaf=s=>s?.split('\\').at(-1)||'';
+const add=(parent,tag,value,css='')=>{const node=document.createElement(tag);node.textContent=value;node.className=css;parent.append(node);return node};
+const query=new URLSearchParams(location.hash.slice(1));
+const role={both:'Set and override',setOnly:'Set only',overrideOnly:'Override only',unlisted:'Unlisted'};
+const category={placement:'Placement',mesh:'Cooked mesh',animation:'Animation set'};
+const pageSize=6;
+let tab=query.get('tab')==='world'?'world':'animation',records=[],matches=[],selected=null,start=0;
+const isClip=()=>tab==='animation',catalog=()=>$('build').value,build=()=>data.catalogs[catalog()];
+function kind(r){return isClip()?Object.keys(r.clipTypes).join(' / '):r.kind}
+function filter(r){return isClip()?Object.keys(r.rigAssociations).join(' / '):r.status}
+function label(r){return isClip()?r.animation:leaf(r.path)||r.key}
+function setOptions(node,values,label,names){
+  node.replaceChildren(new Option(label,''));
+  for(const v of [...new Set(values)].sort())node.add(new Option(names[v]||v,v));
+}
+function change(keep=false){
+  const b=build();
+  for(const name of ['animation','world']){
+    $(name).setAttribute('aria-pressed',String(name===tab));
+    $(name+'Count').textContent=fmt(b[name].length);
+  }
+  records=b[tab].map(r=>({row:r,search:JSON.stringify(r).replaceAll('\\\\','\\').toLowerCase()}));
+  if(!isClip())records.sort((a,b)=>Number(!!b.row.path)-Number(!!a.row.path)||b.row.uses-a.row.uses);
+  $('intro').textContent=isClip()
+    ? 'These vehicle properties have no local clip. Match the animation name and set to its source, then compare the motion stored in other databases.'
+    : 'These resource IDs have no direct provider in this build. Inspect the stored field and the evidence for each possible match.';
+  $('kindLabel').textContent=isClip()?'Matching clip type':'Resource kind';
+  $('filterLabel').textContent=isClip()?'Rig association':'Evidence status';
+  $('search').placeholder=isClip()?'Animation, source, rig, ID or variable':'ID, path, source or candidate';
+  $('identity').textContent='Snapshot · '+b.snapshot+'\nGeneration · '+data.generation;
+  setOptions($('kind'),b[tab].map(kind),isClip()?'All point types':'All resources',isClip()?{}:category);
+  setOptions($('filter'),b[tab].map(filter),isClip()?'All associations':'All statuses',isClip()?role:{});
+  for(const id of ['kind','filter','search']){
+    $(id).value=keep?query.get(id==='search'?'q':id)||'':'';
+    if(id!=='search'&&$(id).selectedIndex<0)$(id).selectedIndex=0;
+  }
+  find(keep?Number(query.get('row')):0);
+}
+function setHash(){
+  const params=new URLSearchParams({tab,catalog:catalog()});
+  for(const id of ['kind','filter','search'])if($(id).value)params.set(id==='search'?'q':id,$(id).value);
+  if(selected)params.set('row',String(selected));
+  history.replaceState(null,'','#'+params);
+}
+function find(index=0){
+  const text=$('search').value.toLowerCase().trim(),k=$('kind').value,f=$('filter').value;
+  matches=records.filter(({row:r,search})=>(!k||kind(r)===k)&&(!f||filter(r)===f)&&(!text||search.includes(text))).map(item=>item.row);
+  show(Number.isInteger(index)&&index>=0&&index<matches.length?index:0);
+}
+function source(parent,title,r,group,index,chunk,byteOffset){
+  const params=new URLSearchParams({catalog:catalog(),key:r.key,sid:r.sid,ordinal:r.ordinal,structure:'1',structureSnapshot:build().snapshot});
+  if(group){
+    params.set('structureView','structureWorld');params.set('worldGroup',group);
+    params.set('worldOffset',String(Math.floor(index/40)*40));params.set('worldEntry',String(index));
+  }else{
+    params.set('chunk',String(chunk));
+    if(Number.isInteger(byteOffset))params.set('byteOffset',String(byteOffset));
+  }
+  const link=add(parent,'a',title+' ↗');link.href='http://127.0.0.1:8765/#'+params;link.target='_blank';link.rel='noreferrer';
+}
+function stats(parent,rows){
+  const group=add(parent,'div','','stats');
+  for(const [name,n] of rows){
+    const item=add(group,'div','');add(item,'strong',fmt(n));add(item,'span',name,'tiny');
+  }
+}
+function position(r){return 'Archive '+r.sid+' · row '+r.ordinal+' · object '+r.chunk+' · byte '+fmt(r.offset)}
+
+function clipDetail(r,box){
+  $('tag').textContent=(r.name.startsWith('ep1')?'EP1':'Base')+' · Property '+r.propertyId+' · '+kind(r)+' clip';
+  add(box,'h2',r.animation);
+  add(box,'code',r.setName||r.set);
+  stats(box,[['Point uses',r.points],['Matching clips',r.matchingClips],['Motion variants',r.motionVariants]]);
+  add(box,'p',fmt(r.nameSetCount)+' animation sets share this name. Matching the stored name and set yields '+fmt(r.sourceEntries.length)+' source entry and '+fmt(r.payloadVariants)+' distinct motion payload including gate and bone offsets.');
+  add(box,'h3','Source animation and rig');
+  for(const s of r.sourceEntries){
+    add(box,'code',r.set+' · '+position(s));
+    add(box,'code',r.rigs.join(', ')+' · rig import at byte '+fmt(s.rigOffset));
+    const links=add(box,'div','','links');
+    source(links,'Animation object '+s.chunk,{...s,key:r.set},null,null,s.chunk);
+    source(links,'Rig field',{...s,key:r.set},null,null,0,s.rigOffset);
+  }
+  const overrides=r.overrideVariables.map(row=>row.join(' + ')).join(' / ');
+  add(box,'p',role[filter(r)]+' in matching body tables'+(overrides?' · '+overrides:''));
+  add(box,'h3','Vehicle cover property');
+  add(box,'code',r.name);add(box,'code',position(r)+' · set field');
+  const props=[r.pointType?'Stored type '+r.pointType:'Point type omitted',...Object.entries(r.flags).map(([k,v])=>k+' = '+v)];
+  add(box,'p',props.join(' · '));
+  const links=add(box,'div','','links');
+  source(links,'Property '+r.propertyId,r,'properties',r.index);
+  if(r.pointExample)source(links,'Point '+r.pointExample.index,r,'points',r.pointExample.index);
+  add(box,'h3','Night City motion candidates');
+  const motion=add(box,'div','','links');
+  for(const c of r.examplesInCityDatabase)source(motion,'Archive '+c.sid+' · clip '+c.clip,c,'clips',c.clip);
+  add(box,'p','The vehicle file stores no local clips. A matching motion in another database cannot establish runtime lookup order.','note');
+}
+function worldDetail(r,box){
+  $('tag').textContent=category[r.kind]+' · '+r.status;
+  const e=r.example;
+  add(box,'h2',label(r));
+  if(r.path){add(box,'code',(r.status==='inferred'?'Inferred spelling · ':'')+r.path);add(box,'code',r.key)}
+  const summary=[['Stored uses',r.uses]];
+  if(r.kind==='placement')summary.push(['Aligned slots',r.contextRecords],['With providers',r.contextPresent]);
+  if(r.kind==='mesh')summary.push(['Linked placements',r.placed],['Embedded hits',r.embedded.length]);
+  if(r.kind==='animation')summary.push(['Position groups',r.positions.length],['Compiled fields',r.compiled.length]);
+  stats(box,summary);
+  add(box,'p',r.evidence);
+  if(catalog()==='stock251'){
+    const group=add(box,'div','','links');
+    add(group,'a','View 2.51 classification ↗').href='Classifications.html#q='+encodeURIComponent(r.key);
+  }
+  if(r.kind==='animation'){
+    add(box,'h3','Candidate animation set');
+    add(box,'code',r.candidate.name);add(box,'code',r.candidate.key);
+    add(box,'code',r.rigName);
+    add(box,'p',fmt(r.counts.setsWithBothGates)+' sets contain both gate names. Only one also references this rig.');
+    const links=add(box,'div','','links');
+    for(const c of r.candidate.clips)source(links,c.name,r.candidate,null,null,c.chunk);
+    const a=r.authored;
+    add(box,'h3','Authored field and compiled positions');add(box,'code',a.sourceName+' · '+a.path);
+    add(box,'p',fmt(r.counts.navigationOwners)+' navigation owners and '+fmt(r.counts.compiledNodes)+' compiled nodes share '+fmt(r.counts.matchedPositions)+' positions.');
+    const group=add(box,'div','','links');
+    source(group,'Authored reference',{...a,key:a.source},null,null,a.chunk,a.offset);
+    const loc=r.positions.find(x=>x.navigation.length&&x.compiled.length);
+    if(loc){
+      const n=loc.navigation[0],c=loc.compiled[0];
+      source(group,'Navigation object',n,null,null,n.chunk);
+      source(group,'Compiled node '+c.index,c,c.group,c.index);
+    }
+  }
+  for(const c of r.candidates||[]){
+    add(box,'h3','Path candidate');
+    add(box,'code',c.path);add(box,'code',c.key);
+    if(c.sharedResources?.length){
+      add(box,'p',fmt(c.sharedResources.length)+' embedded resources in common');
+      for(const path of c.sharedResources.slice(0,3))add(box,'code',path);
+    }
+    const candidates=add(box,'div','','links');
+    for(const x of c.copies)source(candidates,'Candidate · archive '+x.sid,{...x,key:c.key},null,null,0);
+  }
+  if(r.kind==='placement'){
+    add(box,'h3','Owning node types');
+    add(box,'code',Object.entries(r.nodeTypes).map(([k,n])=>k+' × '+fmt(n)).join(' · '));
+    if(r.otherCopies?.length)add(box,'p','Provider count in the other build · '+fmt(r.otherCopies.length));
+    if(r.emptySlots)add(box,'p',fmt(r.emptySlots)+' empty slots');
+    add(box,'code',Object.entries(r.sectorFamilies).map(([k,n])=>k+' × '+fmt(n)).join(' · '));
+  }
+  add(box,'h3','Example source');
+  add(box,'code',e.name||e.key);add(box,'code',position(e));
+  if(e.position)add(box,'p','Position · '+e.position.map(q=>q.toFixed(2)).join(' / ')+' m');
+  if(e.role)add(box,'p','Role · '+e.role);
+  const links=add(box,'div','','links');
+  source(links,({nodes:'Placement',tails:'Cooked record',rigs:'Rig row'})[e.group]+' '+e.index,e,e.group,e.index);
+  source(links,'Object '+e.chunk,e,null,null,e.chunk);
+  if(e.placementIndices?.length)source(links,'Placement '+e.placementIndices[0],e,'nodes',e.placementIndices[0]);
+  if(r.kind==='mesh'&&r.embedded.length){
+    for(const owner of r.embedded.slice(0,4))source(links,'Embedded object '+owner.chunk,owner,null,null,owner.chunk);
+  }
+  if(r.kind==='mesh'&&r.matches.length>1){
+    const list=add(box,'details','');add(list,'summary',fmt(r.matches.length)+' cooked record locations');
+    const div=add(list,'div','','links');let i=0;
+    const more=add(list,'button','Show more');
+    function fill(){
+      for(const x of r.matches.slice(i,i+12))source(div,'Archive '+x.sid+' / row '+x.ordinal+' / record '+x.index,x,x.group,x.index);
+      i+=12;more.hidden=i>=r.matches.length;more.style.display=more.hidden?'none':'block';
+    }
+    more.onclick=fill;fill();
+  }
+  add(box,'p','Evidence for a related file does not establish a runtime replacement. The original ID is preserved.','note');
+}
+function show(index){
+  selected=matches.length?index:null;start=selected===null?0:Math.floor(index/pageSize)*pageSize;
+  $('rows').replaceChildren();
+  const last=Math.min(start+pageSize,matches.length);
+  $('count').textContent=last?fmt(start+1)+'–'+fmt(last)+' of '+fmt(matches.length):'0 matches';
+  $('prev').disabled=!start;$('next').disabled=last===matches.length;
+  for(let i=start;i<last;i++){
+    const r=matches[i],button=add($('rows'),'button','');
+    button.setAttribute('aria-pressed',String(i===selected));
+    const head=add(button,'span','','row');
+    add(head,'span',isClip()?(r.name.startsWith('ep1')?'EP1':'Base')+' · '+kind(r)+' · '+r.propertyId:category[r.kind]+' · '+r.status,'tiny');
+    add(head,'span',fmt(isClip()?r.points:r.uses)+(isClip()?' points':' uses'),'tiny');
+    add(button,'strong',label(r));add(button,'small',isClip()?leaf(r.setName)||r.set:leaf(r.example.name)||r.example.key);
+    button.onclick=()=>{
+      show(i);
+      $('rows').children[i-start].focus({preventScroll:true});
+      if(innerWidth<=920)$('card').scrollIntoView({block:'start'});
+    };
+  }
+  for(const id of ['text','json','saveMatches'])$(id).disabled=!last;
+  const detail=$('detail');detail.replaceChildren();
+  if(last)(isClip()?clipDetail:worldDetail)(matches[selected],detail);
+  else{$('tag').textContent='No records';add(detail,'p','Try a shorter name, another filter or a different build.')}
+  setHash();
+}
+function save(kind){
+  const record=matches[selected];
+  const all=kind==='matches';
+  const rows=all?matches:[record];
+  const meta={catalog:catalog(),snapshot:build().snapshot,generation:data.generation,tab,query:location.hash.slice(1)};
+  const filename='EDGEdb-'+catalog()+'-'+tab+'-'+(all?'matches':isClip()?record.sid+'-'+record.propertyId:record.key.slice(6));
+  const payload={...meta,rows};
+  if(!isClip()){
+    const keys=new Set(rows.flatMap(r=>(r.locations||[]).map(x=>x.owner)));
+    payload.owners=Object.fromEntries([...keys].map(k=>[k,build().owners[k]]));
+  }
+  const plain=kind==='text';
+  const value=plain?['EDGEdb / '+catalog()+' / '+$('tag').textContent,'Snapshot '+meta.snapshot,'Generation '+meta.generation,
+    '',$('detail').innerText,'',...Array.from($('detail').querySelectorAll('a'),a=>a.innerText+'\n'+a.href)].join('\n'):JSON.stringify(payload,null,2);
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([value],{type:plain?'text/plain;charset=utf-8':'application/json'}));
+  link.download=filename+(plain?'.txt':'.json');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+}
+$('build').value=query.get('catalog')==='stock25'?'stock25':'stock251';
+for(const id of ['animation','world'])$(id).onclick=()=>{tab=id;change()};
+$('reset').onclick=()=>change();
+$('search').oninput=()=>find();
+$('kind').onchange=$('filter').onchange=()=>find();
+$('build').onchange=()=>{const old=['search','kind','filter'].map(id=>$(id).value);change();
+  ['search','kind','filter'].forEach((id,i)=>$(id).value=old[i]);find()};
+$('prev').onclick=()=>show(start-pageSize);$('next').onclick=()=>show(start+pageSize);
+$('text').onclick=()=>save('text');$('json').onclick=()=>save('json');$('saveMatches').onclick=()=>save('matches');
+change(true);
+</script>
+</body>
+</html>

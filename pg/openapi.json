@@ -1,0 +1,318 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "EDGEdb API",
+    "version": "1.0.0",
+    "description": "Read-only HTTP API over the EDGEdb PostgreSQL catalogue of shipped Cyberpunk 2077 files (stock 2.51 and 2.5): stored copies, import links, TweakDB records, script symbols, materials, decoded scenes, world sectors, quest resources, and explanation rows with evidence for keys absent from the build. Counts describe files on disk, never runtime behaviour."
+  },
+  "servers": [{ "url": "/", "description": "This API server" }],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness and catalog list",
+        "operationId": "health",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/catalogs": {
+      "get": {
+        "summary": "The two catalogs with build and snapshot",
+        "operationId": "catalogs",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "summary": "Live row counts per table per catalog",
+        "operationId": "stats",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/search": {
+      "get": {
+        "summary": "One search across names, records, labels, script symbols, materials, explanations, scenes, sectors, quest resources and documents",
+        "operationId": "search",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 2 }, "description": "Search text. Spaces, underscores, hyphens and CamelCase are treated alike; word order does not matter." },
+          { "name": "per", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 100 }, "description": "Rows per section." },
+          { "name": "deep", "in": "query", "schema": { "type": "integer" }, "description": "1 searches explanation and document bodies too." }
+        ],
+        "responses": { "200": { "description": "Grouped result sections" } }
+      }
+    },
+    "/api/key/{key}": {
+      "get": {
+        "summary": "Full dossier for one depot key",
+        "operationId": "keyDossier",
+        "description": "Stored copies in both builds, import links both directions, explanation row with evidence, uses in scenes/sectors/quests, dependency graph.",
+        "parameters": [
+          { "name": "key", "in": "path", "required": true, "schema": { "type": "string" }, "description": "e.g. depot:1164264129946892368 or tdb:0" },
+          { "name": "catalog", "in": "query", "schema": { "type": "string", "enum": ["stock251", "stock25"] } }
+        ],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Unknown key" } }
+      }
+    },
+    "/api/classifications": {
+      "get": {
+        "summary": "List explanation rows",
+        "operationId": "classifications",
+        "description": "One row per key the shipped files mention that is absent from the build.",
+        "parameters": [
+          { "name": "review", "in": "query", "schema": { "type": "string", "enum": ["priority", "mixed", "unexplained", "explained"] } },
+          { "name": "kind", "in": "query", "schema": { "type": "string" }, "description": "File kind, e.g. mesh, xbm, anims, ent." },
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Search key, path or explanation text." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/classifications/{key}": {
+      "get": {
+        "summary": "One explanation row with full evidence JSON",
+        "operationId": "classification",
+        "parameters": [{ "name": "key", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Not classified" } }
+      }
+    },
+    "/api/names": {
+      "get": {
+        "summary": "Named entries (edb_names)",
+        "operationId": "names",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/edges": {
+      "get": {
+        "summary": "Import links (edb_edges)",
+        "operationId": "edges",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/inspections": {
+      "get": {
+        "summary": "Stored copies (edb_inspections)",
+        "operationId": "inspections",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/providers": {
+      "get": {
+        "summary": "Archive providers for keys",
+        "operationId": "providers",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/sources": {
+      "get": {
+        "summary": "Source archives",
+        "operationId": "sources",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/scenes": {
+      "get": {
+        "summary": "Search decoded scenes",
+        "operationId": "scenes",
+        "parameters": [
+          { "name": "path", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/scenes/key/{k}": {
+      "get": {
+        "summary": "One scene with chunks, lines and speakers",
+        "operationId": "scene",
+        "parameters": [{ "name": "k", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Unknown scene" } }
+      }
+    },
+    "/api/world/sectors": {
+      "get": {
+        "summary": "Search city streaming sectors",
+        "operationId": "sectors",
+        "parameters": [
+          { "name": "path", "in": "query", "schema": { "type": "string" } },
+          { "name": "category", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/world/sector/{k}": {
+      "get": {
+        "summary": "One sector with descriptors and variants",
+        "operationId": "sector",
+        "parameters": [{ "name": "k", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Unknown sector" } }
+      }
+    },
+    "/api/quests/resources": {
+      "get": {
+        "summary": "Search quest phase resources",
+        "operationId": "questResources",
+        "parameters": [
+          { "name": "path", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/quests/target/{key}": {
+      "get": {
+        "summary": "Quest nodes targeting one key",
+        "operationId": "questTarget",
+        "parameters": [{ "name": "key", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/tables": {
+      "get": {
+        "summary": "Every table with group, description and row count",
+        "operationId": "tables",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/table/{schema}/{table}": {
+      "get": {
+        "summary": "Read any table with filters",
+        "operationId": "table",
+        "parameters": [
+          { "name": "schema", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "table", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "eq_<column>", "in": "query", "schema": { "type": "string" }, "description": "Exact filter on a column; repeat per column." },
+          { "name": "like_<column>", "in": "query", "schema": { "type": "string" }, "description": "Substring filter on a column; repeat per column." },
+          { "name": "cols", "in": "query", "schema": { "type": "string" }, "description": "Comma-separated columns to return." },
+          { "name": "order", "in": "query", "schema": { "type": "string" }, "description": "Column to sort by; prefix - for descending." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Unknown table" } }
+      }
+    },
+    "/api/graph/map": {
+      "get": {
+        "summary": "Whole-database file-type map: families, file counts and real link counts between them",
+        "operationId": "graphMap",
+        "parameters": [
+          { "name": "catalog", "in": "query", "schema": { "type": "string", "enum": ["stock251", "stock25"], "default": "stock251" } }
+        ],
+        "responses": { "200": { "description": "families, edges with loads/embeds/container/other counts, totals" }, "400": { "description": "Unknown catalog" } }
+      }
+    },
+    "/api/graph/class/{family}": {
+      "get": {
+        "summary": "One file-type family: top 240 files by links, folder areas, internal links and map-level in/out family links",
+        "operationId": "graphClass",
+        "parameters": [
+          { "name": "family", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Family id from /api/graph/map (textures, meshes, world, audio, materials, entities, data, animation, effects, scenes, appearances, ui, other)" },
+          { "name": "catalog", "in": "query", "schema": { "type": "string", "enum": ["stock251", "stock25"], "default": "stock251" } },
+          { "name": "area", "in": "query", "schema": { "type": "string" }, "description": "Optional folder area filter (first two path segments)" }
+        ],
+        "responses": { "200": { "description": "OK" }, "400": { "description": "Unknown catalog" }, "404": { "description": "Unknown family" } }
+      }
+    },
+    "/api/graph/file/{key}": {
+      "get": {
+        "summary": "One key: names, copies, explanation and the top 12 files it loads and that load it",
+        "operationId": "graphFile",
+        "parameters": [
+          { "name": "key", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "catalog", "in": "query", "schema": { "type": "string", "enum": ["stock251", "stock25"], "default": "stock251" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "400": { "description": "Unknown catalog" }, "404": { "description": "Unknown key" } }
+      }
+    },
+    "/api/graph/{key}": {
+      "get": {
+        "summary": "Dependency graph around one key",
+        "operationId": "graph",
+        "parameters": [
+          { "name": "key", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "depth", "in": "query", "schema": { "type": "integer", "default": 1 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/path": {
+      "get": {
+        "summary": "Shortest reference path between two keys",
+        "operationId": "path",
+        "parameters": [
+          { "name": "a", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "b", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/structures": {
+      "get": { "summary": "Structure-dump schemas", "operationId": "structures", "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/structures/{schema}": {
+      "get": {
+        "summary": "Tables in one structure schema",
+        "operationId": "structureSchema",
+        "parameters": [{ "name": "schema", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/structures/{schema}/{table}": {
+      "get": {
+        "summary": "Rows from one structure table",
+        "operationId": "structureTable",
+        "parameters": [
+          { "name": "schema", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "table", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 1000 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/preview/{key}": {
+      "get": {
+        "summary": "Decode preview for a supported resource",
+        "operationId": "preview",
+        "parameters": [{ "name": "key", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "No preview for this key" } }
+      }
+    },
+    "/api/sql": {
+      "post": {
+        "summary": "Run a read-only SQL query",
+        "operationId": "sql",
+        "description": "Only SELECT or WITH statements run, inside a read-only transaction. Add LIMIT for large scans.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["sql"], "properties": { "sql": { "type": "string" } } } } }
+        },
+        "responses": { "200": { "description": "Query result" }, "400": { "description": "Rejected statement" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>EDGEdb · Reference evidence</title>
+<style>/*HUD*/
+main{width:min(95%,1620px);margin:auto;padding:0 0 40px}
+nav,.line,.tools,.countbar,.chips,.paging,.filters,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+nav{gap:20px;font:12px var(--mono)}
+.hud-hero{display:flex;gap:15px;align-items:end;justify-content:space-between;flex-wrap:wrap;padding:25px 0 19px}
+.hud-hero h1{font-size:clamp(28px,3.4vw,51px);margin:6px 0}
+.hud-hero p{font-size:18px;line-height:1.34;max-width:84ch}
+#stamp,.scope,.meta,.countbar,.number,.tools,button,input,select,.flag,.question b,footer{font:500 12px/1.5 var(--mono)}
+#stamp,.scope,.meta,footer{color:var(--label)}
+button,select,input{padding:9px 12px;min-width:0;min-height:39px}
+button{color:var(--label);background:var(--panel);border:1px solid var(--edge)}
+button:hover:enabled,button:focus-visible{color:var(--cyan);border-color:var(--cyan)}
+button:disabled{opacity:.45}
+button.accent{color:var(--bg);background:var(--yellow);border-color:var(--yellow);font-weight:700}
+button.accent:hover:enabled{background:var(--cyan);color:var(--bg)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.stat{clip-path:var(--cut);border:0;border-top:2px solid var(--edge);position:relative;text-align:left;line-height:1.2;font:600 17px var(--body);background:var(--panel-2);padding:9px 15px 12px;display:grid;gap:4px}
+.stat strong{font:700 29px/1.05 var(--display);color:var(--fg)}
+.stat[aria-pressed=true]{background:var(--selected);border-color:var(--yellow);color:var(--yellow)}
+.stat[aria-pressed=true] strong{color:var(--yellow)}
+.stat:focus-visible{box-shadow:inset 0 0 0 3px var(--cyan)}
+.filters{gap:7px;border-block:1px solid var(--line);margin:16px 0;padding:12px 0}
+.filters>*{flex:1 1 150px;width:0} .filters input{flex:1.7 1 245px}.filters #tag{flex:1.3 1 220px}
+.filters button{width:auto;flex:0 0 auto}
+.layout{display:grid;grid-template-columns:minmax(270px,26%) minmax(0,1fr);gap:17px;align-items:start}
+aside{background:var(--bg);border:1px solid var(--line)}
+.countbar{justify-content:space-between;padding:8px 12px;gap:5px;color:var(--cyan)}
+.paging{gap:5px}.paging button{padding:4px 9px;min-height:30px}
+#results button{width:100%;display:block;border:0;border-top:1px solid var(--line);padding:12px 14px;overflow-wrap:anywhere;text-align:left}
+#results button[aria-current=true]{background:var(--selected);box-shadow:inset 3px 0 var(--yellow);color:var(--yellow)}
+#results strong{font:600 18px/1.1 var(--body);display:block}
+#results small{display:block;color:var(--label);font:11px/1.5 var(--mono);margin-top:4px}
+#detail{min-width:0;overflow-wrap:anywhere}
+.title{background:var(--panel-2);border-top:2px solid var(--cyan);clip-path:var(--cut);padding:16px 20px}
+.title h2{font-size:clamp(19px,2vw,29px);margin:6px 0;letter-spacing:0;text-transform:none;word-break:break-word}
+.path{font:12px/1.6 var(--mono);color:var(--label)}
+.line{justify-content:space-between}.meta{font-size:11px;line-height:1.6}
+.chips{gap:6px;margin-top:12px}
+.flag{background:var(--bg);padding:3px 7px;font-size:11px;color:var(--cyan)}
+.flag.hot{color:var(--alert)}.flag.em{color:var(--yellow)}
+.question{border-left:3px solid var(--yellow);padding:10px 16px;line-height:1.32;color:var(--fg);background:var(--warn-bg);margin:12px 0}
+.question b{color:var(--yellow);margin-right:10px}
+#methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+article{border:1px solid var(--line);background:var(--panel);padding:15px 18px 11px;min-width:0;display:flex;flex-direction:column}
+article.focused{border-color:var(--cyan)}
+article h3{margin:0;font-size:16px;display:flex;align-items:center;gap:9px;color:var(--fg)}
+.number{color:var(--cyan);font-weight:700}
+article p{margin:8px 0 13px;line-height:1.32}
+details{margin-top:auto}summary{font:12px/1.6 var(--mono);padding:4px 0}
+pre{font:12px/1.55 var(--mono);color:var(--label);background:var(--bg);padding:12px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;contain:inline-size}
+.actions{margin:12px 0 0}.tools a,.actions a{padding:5px 8px;font:12px var(--mono)}
+footer{border-top:1px solid var(--edge);margin-top:18px;padding:16px 0;line-height:1.8}
+#count{white-space:nowrap}
+@media(max-width:960px){#methods{grid-template-columns:1fr}.stats{gap:5px}.stat{font-size:15px;padding:9px 10px}.stat strong{font-size:23px}.filters input{flex-basis:45%}}
+@media(max-width:720px){.layout{display:block}.stats{grid-template-columns:repeat(3,1fr)}aside{margin-bottom:10px}#results{max-height:175px;overflow:auto}.hud-hero{padding:16px 0}.filters input{flex-basis:100%}.filters>*{flex-basis:125px}nav{gap:10px}.title,article{padding:12px}.filters{margin:10px 0}#stamp{display:none}.stat strong{font-size:22px}}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}.stat:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.hud-hero h1{font-size:25px}.flag{font-size:10px}.hud-hero p{font-size:16px}.hud-top{padding:10px 0}}
+@media print{.filters,aside,nav,button,.actions,.tools{display:none}.layout,#methods{display:block}article{break-inside:avoid}}
+</style></head>
+<body><main>
+<header class="hud-top"><a class="edge-brand" id="home" href="../REPORT.html"><b>EDGE</b>CORE</a>
+<nav><a id="class" href="Classifications.html">Classifications</a><a id="twins" href="LipsyncTwins.html">Lip-sync</a><a id="guide" href="../docs/EVIDENCE.md">Study guide ↗</a></nav></header>
+<section class="hud-hero"><div><div class="hud-label">Stock 2.51 &nbsp; / &nbsp; Offline analysis</div><h1>Reference <span>evidence</span></h1>
+<p>Follow each missing ID through six checks. A reference can remain absent even when its purpose is clear.</p></div>
+<div id="stamp"></div></section>
+<div class="stats" id="stats" aria-label="Quick filters"></div>
+<div class="filters">
+<input type="search" id="q" placeholder="Search a path, name or ID" aria-label="Search references">
+<select id="tag" aria-label="Evidence group"></select><select id="kind" aria-label="Resource type"></select>
+<select id="method" aria-label="Method"></select><select id="state" aria-label="Method result"></select>
+<button id="clear">Clear</button><button id="saveList">Save list ↓</button>
+</div>
+<div class="layout">
+<aside><div class="countbar"><span id="count" role="status"></span><div class="paging"><button id="prev" aria-label="Previous page">←</button><button id="next" aria-label="Next page">→</button></div></div>
+<div id="results"></div></aside>
+<section id="detail" aria-label="Reference detail"></section>
+</div>
+<footer><div id="scope"></div><div id="files"><a href="../planning/evidence.json" download>Search index ↓</a> &nbsp; / &nbsp; <a href="../planning/evidence.jsonl" download>All evidence · JSON Lines ↓</a></div></footer>
+</main>
+<script>
+'use strict';
+const db=/*INDEX*/,blocks=/*BLOCKS*/;
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),live=location.protocol!=='file:';
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const link=(url,text)=>{const a=el('a',text);a.href=url;return a};
+const button=(text,run,cls)=>{const b=el('button',text,cls);b.onclick=run;return b};
+const pretty=s=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(/^./,c=>c.toUpperCase());
+const fields=['q','tag','kind','method','state'],option=(id,items)=>$(id).replaceChildren(...items.map(([v,t])=>new Option(t,v)));
+const labels={restored:'Restored comparisons',bothEvent:'Fallback with event',hash:'New candidate names',unnamed:'Still unnamed'};
+const index=new Map(db.rows.map((r,i)=>[r.key,i])),size=9;
+let current='',page=0,active=[],serial=0,buffer=new Map();
+$('stamp').textContent=fmt(db.counts.tests)+' checks  /  '+db.build;
+$('scope').textContent=db.scope;
+if(live){$('home').href='/';$('class').href='/classifications';$('guide').hidden=true;$('twins').hidden=true;$('files').replaceChildren(link('/api/evidence?catalog=stock251&limit=1','Evidence API ↗'))}
+const lookup=k=>(live?'/classifications':'Classifications.html')+'#q='+encodeURIComponent(k);
+function save(name,obj,plain=false){
+ const url=URL.createObjectURL(new Blob([plain?obj:JSON.stringify(obj,null,2)],{type:plain?'text/plain':'application/json'}));
+ const a=link(url,'');a.download='EDGEdb-'+name+(plain?'.txt':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function nameOf(r){return (r.path||r.candidate||r.key).split('\\').pop()}
+function options(){
+ option('tag',[['','All evidence groups'],...Object.entries(db.tags).map(([k,v])=>[k,v+' · '+fmt(db.counts.tags[k]||0)])]);
+ option('kind',[['','All resource types'],...[...new Set(db.rows.map(r=>r.kind))].sort().map(k=>[k,k])]);
+ option('method',[['','All six checks'],...Object.entries(db.methods)]);states();
+ for(const [key,name] of Object.entries({'':'All resource IDs',...labels})){
+  const b=button('',()=>{reset();$('tag').value=key;update()},'stat');b.dataset.tag=key;
+  b.append(el('span',name),el('strong',fmt(key?db.counts.tags[key]:db.counts.ids)));$('stats').append(b)
+ }
+}
+function states(){
+ const k=$('method').value;
+ option('state',[['',k?'All results':'Choose a check first'],...Object.entries(db.states[k]||{}).sort().map(([s,n])=>[s,pretty(s)+' · '+fmt(n)])]);
+ $('state').disabled=!k
+}
+function reset(){for(const id of fields)$(id).value='';states()}
+function hash(key){
+ const p=new URLSearchParams();
+ for(const id of fields)if($(id).value)p.set(id,$(id).value);
+ if(key)p.set('key',key);return '#'+p
+}
+async function load(n){
+ const chunk=Math.floor(n/db.part);
+ if(!buffer.has(chunk)){
+  const bytes=Uint8Array.from(atob(blocks[chunk]),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const rows=(await new Response(stream).text()).trimEnd().split('\n');
+  if(buffer.size>3)buffer.delete(buffer.keys().next().value);
+  buffer.set(chunk,rows)
+ }
+ const r=JSON.parse(buffer.get(chunk)[n%db.part]);
+ if(r.key!==db.rows[n].key)throw Error('Wrong evidence key');
+ return r
+}
+function plain(r){
+ const out=['EDGEdb · '+db.build,r.key,r.path||r.candidate||'Unknown path',r.pathBasis,db.scope];
+ for(const [k,v] of Object.entries(db.methods))out.push('',v+' · '+r.methods[k].state,r.methods[k].summary);
+ out.push('','Remaining question',r.question);return out.join('\n')
+}
+function panel(r){
+ const title=el('div',null,'title'),line=el('div',null,'line');
+ line.append(el('div',r.key,'meta'),el('div',r.kind+'  /  '+r.pathBasis,'meta'));
+ title.append(line,el('h2',nameOf(r)));
+ if(r.path||r.candidate)title.append(el('div',(r.candidate?'Candidate · ':'')+(r.path||r.candidate),'path'));
+ const flags=el('div',null,'chips');
+ flags.append(el('span','No direct provider','flag hot'));
+ if(r.flags.includes('risk'))flags.append(el('span','Potential exposure','flag hot'));
+ for(const tag of r.tags)flags.append(el('span',db.tags[tag],tag==='restored'?'flag em':'flag'));
+ title.append(flags);
+ const actions=el('div',null,'actions');
+ actions.append(button('Save text ↓',()=>save(r.key.slice(6),plain(r),true)),button('Save JSON ↓',()=>save(r.key.slice(6),{...r,sources:db.sources,scope:db.scope},false),'accent'),
+                link(lookup(r.key),'Classification ↗'),link(hash(r.key),'Link to ID ↗'));
+ title.append(actions);
+ const q=el('div',null,'question');q.append(el('b','STILL OPEN'),document.createTextNode(r.question));
+ const methods=el('div');methods.id='methods';
+ let i=0;
+ for(const [k,v] of Object.entries(db.methods)){
+  const m=r.methods[k],cell=el('article',null,k===$('method').value?'focused':'');
+  const h=el('h3');h.append(el('span',String(++i).padStart(2,'0'),'number'),document.createTextNode(v));
+  const more=el('details'),sum=el('summary','Inspect · '+pretty(m.state));
+  more.append(sum);more.ontoggle=()=>{if(more.open&&more.children.length===1)more.append(el('pre',JSON.stringify(m,null,2)))};
+  cell.append(h,el('p',m.summary),more);methods.append(cell)
+ }
+ $('detail').replaceChildren(title,q,methods)
+}
+async function show(key,write){
+ const token=++serial;current=key;
+ if(write)history.replaceState(null,'',hash(key));
+ for(const b of $('results').children)b.setAttribute('aria-current',String(b.dataset.key===key));
+ if(!key){$('detail').replaceChildren(el('p','No matches. Try a different filter.'));return}
+ try{
+  const r=await load(index.get(key)); if(token===serial)panel(r)
+ }catch(err){if(token===serial)$('detail').textContent='Could not read the selected evidence. '+err.message}
+}
+function display(selected='',write=true){
+ const first=page*size,items=active.slice(first,first+size);
+ const list=$('results');list.replaceChildren();
+ for(const r of items){
+  const b=button('',()=>{show(r.key,true);if(innerWidth<721)$('detail').scrollIntoView({block:'start'})});
+  b.dataset.key=r.key;b.append(el('strong',nameOf(r)),el('small',r.key+' · '+r.kind));list.append(b)
+ }
+ list.scrollTop=0;
+ $('count').textContent=active.length?fmt(first+1)+'–'+fmt(first+items.length)+' / '+fmt(active.length):'No results';
+ $('prev').disabled=!page;$('next').disabled=first+size>=active.length;$('saveList').disabled=!active.length;
+ show(selected||items[0]?.key||'',write)
+}
+function update(selected='',write=true){
+ const words=$('q').value.toLowerCase().trim().split(/\s+/).filter(Boolean),tag=$('tag').value,
+ kind=$('kind').value,m=$('method').value,s=$('state').value;
+ for(const b of $('stats').children)b.setAttribute('aria-pressed',String(b.dataset.tag===tag));
+ active=db.rows.filter(r=>(!tag||r.tags.includes(tag))&&(!kind||kind===r.kind)&&(!s||s===r.states[m])&&
+  (!words.length||words.every(w=>(r.key+' '+(r.path||'')+' '+(r.candidate||'')+' '+r.kind+' '+r.focus).toLowerCase().includes(w))));
+ const i=active.findIndex(r=>r.key===selected);page=i<0?0:Math.floor(i/size);
+ display(i<0?'':selected,write)
+}
+function fromHash(){
+ const p=new URLSearchParams(location.hash.slice(1));reset();
+ for(const id of fields){$(id).value=p.get(id)||'';if(id==='method')states()}
+ const key=p.get('key')||'';
+ if(key&&!index.has(key))$('q').value=key;
+ update(key,false)
+}
+options();
+$('prev').onclick=()=>{page--;display()};$('next').onclick=()=>{page++;display()};
+$('q').oninput=()=>update();$('method').onchange=()=>{states();update(current)};
+for(const id of ['kind','state','tag'])$(id).onchange=()=>update();
+$('clear').onclick=()=>{reset();update()};
+$('saveList').onclick=()=>save('list',{schema:'edgedb.evidence.list.1',snapshot:db.snapshot,filters:location.hash,count:active.length,rows:active});
+window.addEventListener('hashchange',fromHash);fromHash()
+</script></body></html>

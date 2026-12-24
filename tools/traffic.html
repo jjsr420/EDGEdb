@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic workspots · EDGEdb</title>
+<style>
+/*HUD*/
+body{padding:0 4vw 32px}main,.hud-top{max-width:1410px;margin:auto}
+.hud-hero{padding:18px 0}.hud-hero h1{margin:8px 0}.hud-hero p{max-width:90ch}
+nav,.nav,.stats,.controls,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{font:500 12px var(--mono);gap:24px;text-transform:uppercase}
+.mono,.nav,small,label,.tag{font:500 12px/1.5 var(--mono);color:var(--label)}
+label,.tag{text-transform:uppercase;letter-spacing:.075em}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge)}
+.stats div{background:var(--panel);padding:12px 16px}
+.stats b{display:block;color:var(--cyan);font:700 28px var(--display)}.stats div:first-child b{color:var(--yellow)}
+.controls{margin:18px 0}.controls label{flex:1 1 220px}.controls label:last-child{flex:2 1 300px}
+input,select{width:100%;padding:9px;margin-top:3px;font:500 16px var(--body);background:var(--panel-2)}
+.frame{display:grid;grid-template-columns:minmax(280px,30%) minmax(0,1fr);gap:16px;align-items:start}
+aside,article{min-width:0;border:1px solid var(--line);background:var(--panel)}
+.nav,.row{justify-content:space-between}.nav{padding:12px;border-bottom:1px solid var(--edge)}
+button{color:var(--fg);border:1px solid var(--edge);padding:6px 12px;background:var(--panel-2)}
+button:disabled{opacity:.45}button:hover:enabled:not(.hud-action){border-color:var(--cyan);color:var(--cyan)}
+#list button{display:block;text-align:left;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;width:100%;padding:11px 15px;overflow-wrap:anywhere;font:600 17px var(--body);background:transparent}
+#list button[aria-pressed=true]{border-left-color:var(--yellow);background:var(--selected);color:var(--yellow)}
+#list button:hover{background:var(--selected)}small{display:block;margin-top:3px}
+article{border-top:2px solid var(--yellow);padding:20px;overflow-wrap:anywhere}
+h2{font-size:24px;margin:8px 0}h3{font-size:16px;color:var(--cyan);padding-top:14px;border-top:1px solid var(--edge);margin:17px 0 8px}
+p{margin:8px 0;line-height:1.3}code{font-size:13px;color:var(--label)}
+article a{text-decoration:none;font:500 13px/1.7 var(--mono)}article a:hover{text-decoration:underline}
+#lane{background:var(--sidebar);border:1px solid var(--edge);padding:16px 20px;margin-top:12px}
+#lane strong{color:var(--yellow)}
+.track{position:relative;background:var(--line);height:7px;margin:16px 0;box-shadow:inset 0 0 0 1px var(--edge)}
+.track:before{content:"";position:absolute;width:var(--progress);background:var(--cyan);inset:0 auto 0 0}
+.track:after{content:"";position:absolute;left:var(--progress);transform:translate(-50%,-5px) rotate(45deg);height:14px;width:14px;background:var(--yellow);border:2px solid var(--bg)}
+.tag{color:var(--cyan)}.warn{color:var(--alert)}.ok{color:var(--green)}
+footer{font-size:16px;color:var(--label);padding-top:18px}
+.sources{padding:9px 0;border-bottom:1px solid var(--line)}
+@media(max-width:810px){.frame{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#list{max-height:210px;overflow:auto}.hud-top{gap:12px}}
+@media(max-width:420px){body{padding-inline:12px}.stats div{padding:10px}.stats b{font-size:22px}article{padding:12px}nav{gap:14px}.nav{gap:6px}.tag{font-size:11px}}
+</style></head>
+<body><header class="hud-top"><div class="edge-brand"><b>EDGE</b>CORE</div><div class="status"><span class="edge-dot"></span>Offline · Phase 3</div><nav><a href="Investigations.html">Investigations</a><a href="World.html">Atlas</a><a href="../REPORT.html">Scan report</a></nav></header>
+<main><div class="hud-hero"><h1>Traffic <span>workspots</span></h1><p>Follow a compiled traffic record to the named AI spot, its stored position and the workspot resource it uses.</p></div>
+<div class="stats" id="stats"></div>
+<div class="controls"><label>Catalog<select id="build"><option value="stock251">Cyberpunk 2077 · 2.51</option><option value="stock25">Cyberpunk 2077 · 2.5</option></select></label>
+<label>Evidence<select id="filter"><option value="all">All global node IDs</option><option value="missing">Missing workspot resource</option><option value="unplaced">No placement with this ID</option><option value="gap">Pair outside tolerance</option><option value="single">Single direction</option><option value="duplicate">Multiple placements</option></select></label>
+<label>Find a spot<input id="q" type="search" placeholder="Search district, name, marking, resource or ID"></label></div>
+<div class="frame">
+<aside><div class="nav"><button id="prev" aria-label="Previous page">←</button><span id="count" aria-live="polite">Reading records…</span><button id="next" aria-label="Next page">→</button></div><div id="list"></div></aside>
+<article id="detail" hidden><div class="row"><span class="tag" id="status"></span><button class="hud-action" id="save">Save trace JSON ↓</button></div>
+<h2 id="title"></h2><code id="id"></code>
+<div id="lane"></div>
+<h3>Persistent AI spot</h3><div id="spot"></div>
+<h3>Placement → action spot → resource</h3><div id="placements"></div>
+<h3>Compiled traffic records</h3><div id="uses"></div>
+</article>
+</div>
+<footer>Each row represents one global ID. Physical copies can overlap. Open <b>Open EDGEdb.cmd</b> before following a source link. The distance interpretation is inferred. Live traffic choice and activation remain unverified.</footer>
+</main>
+<script>
+'use strict';
+const metadata=/*META*/,packed=/*ROWS*/;
+const $=id=>document.getElementById(id),num=x=>x.toLocaleString('en-US'),each=8;
+let active,items=[],found=[],first=0,selected=0,batch=0;
+function append(parent,kind,text,css){const n=document.createElement(kind);n.textContent=text;if(css)n.className=css;parent.append(n);return n}
+function label(row){return row.refs[0].split('/').pop().replace(/^#/,'')}
+function link(parent,row,group,index,text){
+  const p=new URLSearchParams({catalog:active,key:row.key,sid:row.sid,ordinal:row.ordinal,structure:'1',
+    structureSnapshot:metadata.catalogs[active].snapshot,structureView:'structureWorld',worldGroup:group,
+    worldOffset:Math.floor(index/40)*40,worldEntry:index});
+  const a=append(parent,'a',text+' ↗');a.href='http://127.0.0.1:8765/#'+p;a.target='_blank';a.rel='noreferrer';
+}
+const gap=t=>t.pair&&!t.pair.complementAt1mm;
+const filters={all:()=>true,missing:r=>r.missing.length,unplaced:r=>!r.placements.length,gap:r=>r.uses.some(gap),single:r=>r.uses.some(t=>!t.pair),duplicate:r=>r.placements.length>1};
+function show(){
+  const r=found[selected];$('detail').hidden=!r;if(!r)return;
+  $('title').textContent=label(r).replaceAll('_',' ');
+  $('id').textContent='Global node ID '+r.id;
+  const warn=r.missing.length||!r.placements.length;
+  $('status').textContent=r.missing.length?'Missing resource':!r.placements.length?'Reference only':'Placement and pose verified';
+  $('status').className=warn?'tag warn':'tag ok';
+  for(const name of ['spot','placements','uses','lane'])$(name).replaceChildren();
+  const pick=$('filter').value;
+  const a=(pick==='gap'?r.uses.find(gap):pick==='single'?r.uses.find(t=>!t.pair):null)||r.uses[0];
+  const lane=$('lane');
+  append(lane,'span','Direction '+a.parentFlag+'  /  Inferred path distance','tag');
+  const line=append(lane,'div','','row');
+  append(line,'strong',a.distance.toFixed(3)+' from start');
+  append(line,'span','Parent value '+a.parentFloat53.toFixed(3),'mono');
+  const bar=append(lane,'div','','track');bar.style.setProperty('--progress',Math.min(100,100*a.distance/(a.parentFloat53||1))+'%');
+  if(a.pair){
+    append(lane,'div','Opposite direction '+a.pair.distance.toFixed(3)+'   ·   Sum differs by '+a.pair.sumResidual.toFixed(6),
+      'mono '+(gap(a)?'warn':'ok'));
+    if(gap(a))append(lane,'p','This pair exceeds the 0.001 tolerance. Treat its distance interpretation as uncertain.');
+  }else append(lane,'div','No opposite entry for this ID and parent.','mono');
+  const p=r.persistent;
+  append($('spot'),'p',p.position.map((x,i)=>'XYZ'[i]+' '+x.toFixed(3)).join('   ·   '));
+  for(const ref of r.refs)append($('spot'),'small',ref);
+  if(r.markings.length)append($('spot'),'p','Markings · '+r.markings.join(', '));
+  link($('spot'),p,'tails',p.index,'Persistent record #'+p.index);
+  if(!r.placements.length)append($('placements'),'p','The ID has a named reference and a persistent position. No placement carries this global ID.','warn');
+  for(const v of r.placements){
+    const div=append($('placements'),'div','','sources');
+    link(div,v,'nodes',v.index,'Archive '+v.sid+' · row '+v.ordinal+' · placement #'+v.index);
+    append(div,'small','Object '+v.chunk+' → action spot '+v.spot+' → '+(v.resourceName||v.resource||'No resource field'));
+    if(r.missing.includes(v.resource))append(div,'small','No stock provider for '+v.resource,'warn');
+  }
+  for(const v of r.uses){
+    const div=append($('uses'),'div','','row');
+    link(div,v,'tails',v.handleRecord,'Archive '+v.sid+' · row '+v.ordinal+' · handle #'+v.handleRecord);
+    append(div,'small','Object '+v.chunk+' · direction '+v.parentFlag+' · '+v.distance.toFixed(3));
+  }
+}
+function render(){
+ const limit=Math.min(found.length,first+each);
+ $('count').textContent=found.length?num(first+1)+'–'+num(limit)+' / '+num(found.length):'No matches';
+ $('prev').disabled=!first;$('next').disabled=limit>=found.length;$('list').replaceChildren();
+ for(let i=first;i<limit;i++){
+   const r=found[i],b=append($('list'),'button',label(r));
+   b.setAttribute('aria-pressed',String(i===selected));
+   append(b,'small',r.id+' · '+r.uses.length+' uses');
+   b.onclick=()=>{selected=i;for(const el of $('list').children)el.setAttribute('aria-pressed',String(el===b));show()};
+ }
+ $('list').scrollTop=0;show();
+}
+function filter(){
+ const q=$('q').value.trim().toLowerCase(),test=filters[$('filter').value];
+ found=items.filter(r=>test(r)&&(!q||[r.id,...r.refs,...r.markings,...r.placements.map(t=>(t.resource||'')+' '+(t.resourceName||''))].join(' ').toLowerCase().includes(q)));
+ first=selected=0;render();
+}
+async function load(){
+ const task=++batch;active=$('build').value;
+ items=[];$('detail').hidden=true;$('list').replaceChildren();$('count').textContent='Reading records…';
+ $('prev').disabled=$('next').disabled=true;
+ const stats=metadata.catalogs[active].counts;
+ $('stats').replaceChildren();
+ for(const [n,t] of [[stats.compiledRecords,'Compiled uses'],[stats.globalIds,'Global IDs'],[stats.placedIds,'IDs with placements'],[stats.distinctResources,'Workspot resources']]){
+   const cell=append($('stats'),'div','');append(cell,'b',num(n));append(cell,'span',t,'tag');
+ }
+ try{
+   const bytes=Uint8Array.from(atob(packed[active]),c=>c.charCodeAt(0));
+   const records=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).json();
+   if(task!==batch)return;
+   if(records.length!==stats.globalIds)throw Error('Incomplete data');
+   items=records.sort((a,b)=>a.id.length-b.id.length);filter();
+ }catch(e){$('count').textContent='Open in current Chrome or Edge to read the embedded records.';console.error(e)}
+}
+$('next').onclick=()=>{selected=first+=each;render()};$('prev').onclick=()=>{selected=first-=each;render()};
+$('q').oninput=filter;$('filter').onchange=filter;$('build').onchange=load;
+const requested=new URLSearchParams(location.hash.slice(1)).get('catalog');
+if(requested==='stock25'||requested==='stock251')$('build').value=requested;
+$('save').onclick=()=>{
+ const row=found[selected],payload={catalog:active,snapshot:metadata.catalogs[active].snapshot,
+ generation:metadata.generation,limits:metadata.limits,trace:row};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+ a.download='EDGEdb-'+active+'-'+row.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+load();
+</script></body></html>

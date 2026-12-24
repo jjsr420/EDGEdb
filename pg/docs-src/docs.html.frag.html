@@ -1,0 +1,66 @@
+<!-- title: Start here -->
+<!-- lead: EDGEdb is a searchable catalogue of Cyberpunk 2077 as it ships. This page explains what is in it, how it fits together, and where to go next. Every number and example on these pages is real output from the live database. -->
+
+<section id="what">
+<h2>What EDGEdb is</h2>
+<p>Concretely: every file inside the game's archives — meshes, textures, materials, TweakDB records, script symbols, animations, scenes, quests, world sectors, localization — was read out of the installed game and written into one PostgreSQL database. Nothing is hand-typed: every row comes from decoding the shipped files.</p>
+<p>Two installs are catalogued side by side, so differences between builds are queryable:</p>
+<table class="data">
+<tr><th>Catalog</th><th>Game build</th><th>Snapshot (pinned)</th><th>Import links</th></tr>
+<tr><td><code>stock25</code></td><td>3.0.5813403 (patch 2.5)</td><td><code>5a069030…4519a</code></td><td>5,044,207</td></tr>
+<tr><td><code>stock251</code></td><td>3.0.5832351 (patch 2.51)</td><td><code>207aaafd…11dff</code></td><td>5,045,615</td></tr>
+</table>
+<p>At the current snapshot the database holds, per build: <b>1,185,300 stored copies</b> of <b>592,669 distinct files</b> from <b>114 source archives</b>, <b>3,145,959 readable names</b>, <b>10,123,825 import links</b> (rows across both catalogs), <b>8,667 decoded scenes</b>, <b>47,988 world sectors</b>, <b>4,646 quest resources</b> with <b>451,415 quest nodes</b>, and <b>27,554 explanation rows</b> for keys the files ask for that are absent from the build.</p>
+<div class="note"><p><b>The one rule:</b> EDGEdb describes files on disk. It never claims how the game behaves while running. "The shipped files ask for X and X is absent" is a fact about files — not proof that anything breaks in play. Anything about live behaviour belongs to a runtime tool (REDbridge), never to this database.</p></div>
+</section>
+
+<section id="fits">
+<h2>How the pieces fit</h2>
+<p>Three parts, all read-only except the first:</p>
+<ul>
+<li><b>The API</b> serves all of it: the web explorer, the query console, and the JSON endpoints — read-only, over the database.</li>
+<li><b>The web explorer</b> (what you are browsing now) renders every view in your browser from live queries — no pre-built pages, so nothing goes stale.</li>
+<li><b>The MCP server</b> gives AI assistants the same data as callable tools.</li>
+<li><b>EDGEkit tools</b> (the editor and its extensions) can consume the same API and MCP server.</li>
+</ul>
+</section>
+
+<section id="tour">
+<h2>A five-minute tour</h2>
+<ol>
+<li><b>Look at the whole thing:</b> the Overview tab (top dark bar, <b>Overview</b>) shows live counts, the two builds side by side, and the size of every layer.</li>
+<li><b>Search for something you know:</b> click <b>Files</b>, type <code>katana</code>. You get grouped hits: file names, TweakDB records, script symbols like <code>AttachmentSlots.ItemSlotKatana</code>, materials, scenes.</li>
+<li><b>Open one key's dossier:</b> click any result. One page shows every stored copy of that file (both builds), everything it points at, everything that points at it, and — if the key is one the files ask for but it is absent — the full explanation with evidence.</li>
+<li><b>Browse the raw tables:</b> <b>Library</b> lists all 343 tables with row counts; click one to page through its rows with filters.</li>
+<li><b>Ask questions in SQL:</b> the <b>Console</b> link (top right) runs read-only <code>SELECT</code> queries directly.</li>
+</ol>
+</section>
+
+<section id="map">
+<h2>The documentation map</h2>
+<table class="data">
+<tr><th>Page</th><th>What it covers</th></tr>
+<tr><td><a href="/docs-explorer.html">The explorer</a></td><td>Every tab in detail: what it shows, what to type, what happens when you click.</td></tr>
+<tr><td><a href="/docs-keys.html">Keys &amp; links</a></td><td>The key concept (<code>depot:…</code> / <code>tdb:…</code>), stored copies, import links, and a full dossier walkthrough.</td></tr>
+<tr><td><a href="/docs-data.html">What's inside</a></td><td>The two catalogs, every core table with its meaning, structure dumps, and where the numbers come from.</td></tr>
+<tr><td><a href="/docs-api.html">API reference</a></td><td>Every endpoint with parameters and real responses. Copy-paste ready.</td></tr>
+<tr><td><a href="/docs-recipes.html">Recipes</a></td><td>"How do I…?" — real modder questions with the exact calls that answer them.</td></tr>
+<tr><td><a href="/docs-ai.html">AI assistants</a></td><td>Connecting Claude (or any MCP client) to the database, the ten tools, and real question → tool → answer flows.</td></tr>
+</table>
+</section>
+
+<section id="glossary">
+<h2>Glossary</h2>
+<table class="data">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><code>key</code></td><td>The ID of one entry. Files use <code>depot:&lt;number&gt;</code>; TweakDB records use <code>tdb:&lt;number&gt;</code>.</td></tr>
+<tr><td><code>catalog</code></td><td>One catalogued game install: <code>stock251</code> (2.51, default) or <code>stock25</code> (2.5).</td></tr>
+<tr><td><code>stored copy</code></td><td>One archive entry holding a copy of a file. The same file can be stored many times — once per archive that carries it.</td></tr>
+<tr><td><code>provider</code></td><td>The archive that supplies a stored copy (<code>edb_providers</code>: which archive holds which key, where).</td></tr>
+<tr><td><code>import link</code></td><td>An edge between two keys: this file's decoded data mentions that key (<code>edb_edges</code>).</td></tr>
+<tr><td><code>explanation row</code></td><td>One row per key the shipped files ask for that is absent from the build, with the evidence found for it (<code>edb_classifications</code>).</td></tr>
+<tr><td><code>review state</code></td><td>How much evidence an explanation row has: priority, mixed, unexplained, explained. All 27,554 rows are explained as of the 2026-12-23 review.</td></tr>
+<tr><td><code>structure dump</code></td><td>Raw decoded per-file tables imported as-is, one schema per source file (<code>s_*</code> schemas — 311 of them).</td></tr>
+<tr><td><code>source archive</code></td><td>One of the 114 game <code>.archive</code> files the stored copies come from.</td></tr>
+</table>
+</section>

@@ -1,0 +1,81 @@
+<!-- title: Recipes -->
+<!-- lead: Real modder questions and the exact calls that answer them. Every result below is real output from the live database. -->
+
+<section id="where">
+<h2>"Where does this file live?"</h2>
+<p>You have a path — say <code>l1_pants_06_basic_01_m.mesh</code> — and want the key and the archives holding it.</p>
+<pre>1) GET /api/search?q=l1_pants_06_basic_01_m&amp;per=5
+   → Files &amp; names section: { "k": "depot:1164264129946892368", "name": "…\\l1_pants_06_basic_01_m.mesh" }
+2) GET /api/providers?q=depot:1164264129946892368
+   → { "providers": [ { "k": "…", "sid": "30", "ordinal": "1695",
+                        "digest": "84346334…", "stored_size": "814", … } ] }
+3) GET /api/sources    → look up source id 30: which .archive that is, its size and header hash</pre>
+<p>Now you know: the key, every archive holding a copy, the copy's digest, and the source file's own hash. A replacement mod can be checked byte-for-byte against this.</p>
+</section>
+
+<section id="who-uses">
+<h2>"What breaks if I replace this file?"</h2>
+<p>Inbound links are the dependency list. From the dossier (<code>GET /api/key/&lt;key&gt;</code>) read the <code>edges_in</code> section — every file whose decoded data mentions your key, with the archive entry and byte position that declares the link. In the explorer, the dossier's <b>Import links → inbound</b> pane shows the same list with names resolved.</p>
+<p>For the transitive version — everything reachable through multiple hops — use <code>edb_deep_links</code>:</p>
+<pre>POST /api/sql
+{ "sql": "SELECT * FROM edb_deep_links WHERE dst='depot:…' LIMIT 50" }</pre>
+</section>
+
+<section id="present">
+<h2>"Is this key in 2.51? Was it in 2.5?"</h2>
+<pre>GET /api/key/depot:…            → sections carry a catalog per row
+GET /api/inspections?q=depot:…  → one row per stored copy, per catalog</pre>
+<p>Rows tagged <code>stock251</code> exist in the current build; rows only in <code>stock25</code> were removed. A key with stored copies in 2.5 but none in 2.51 is a removal — and if some other 2.51 file still imports it, that import is exactly the kind of thing the explanation register exists for.</p>
+</section>
+
+<section id="why-missing">
+<h2>"Why is this missing key missing?"</h2>
+<pre>GET /api/classifications/depot:1164264129946892368
+→ { "review": "explained", "kind": "mesh",
+    "explanation": "2 of 2 proxy fields share an appearance with a supplied mesh
+      dependency. Stock appearances directly request this missing proxy mesh in
+      appearanceAppearanceDefinition.proxyMesh …",
+    "evidence": { "path": "…", "field": "…", "flags": […], "studies": […] } }</pre>
+<p>The <code>explanation</code> is the plain answer. The <code>evidence</code> object is the receipts: which field asked, which file asked, what flags the scan recorded, and which studies established the mechanism. List the whole register with filters — <code>?kind=mesh&amp;q=pants</code> — or by review state.</p>
+</section>
+
+<section id="kinds">
+<h2>"What kinds of missing keys are there, biggest first?"</h2>
+<pre>POST /api/sql
+{ "sql": "SELECT kind, count(*) AS rows FROM edb_classifications
+          GROUP BY kind ORDER BY count(*) DESC LIMIT 8" }
+→ { "columns": ["kind","rows"], "rows": [
+     { "kind": "anims",  "rows": "17520" }, { "kind": "json",    "rows": "5460" },
+     { "kind": "xbm",    "rows": "1577" },  { "kind": "prefab",  "rows": "710" },
+     { "kind": "mesh",   "rows": "507" },   { "kind": "origin",  "rows": "316" },
+     { "kind": "mlsetup","rows": "200" }, … ] }</pre>
+<p>Animation sets dominate — that is the game's animation streaming, and its story is documented in the animset census study.</p>
+</section>
+
+<section id="scene">
+<h2>"Which scene file does this quest line live in?"</h2>
+<pre>GET /api/scenes?path=mq305&amp;limit=5
+→ { "total": 49, "scenes": [ { "k": "depot:72129837201019094",
+    "path": "ep1\\quest\\minor_quests\\mq305\\scenes\\mq305_04b_lab_exploration.scene",
+    "chunks": "3580", … }, … ] }
+GET /api/scenes/key/depot:72129837201019094   → the decoded scene: chunks and lines</pre>
+<p>Search by any path part — quest name, chapter prefix (<code>ch05</code>), or the scene's own name.</p>
+</section>
+
+<section id="sector">
+<h2>"What does this part of the city load?"</h2>
+<pre>GET /api/world/sectors?path=_main_menu&amp;category=Exterior
+GET /api/world/sector/depot:1849146132422069980   → descriptors, grid cells, variants</pre>
+<p>Filter by category (Exterior / Interior / Navigation / Quest / AlwaysLoaded) to cut thousands of sectors down to the ones you care about.</p>
+</section>
+
+<section id="diff">
+<h2>"What is different between 2.5 and 2.51?"</h2>
+<pre>GET /api/stats   → per-table row counts for both catalogs, side by side</pre>
+<p>For a specific key: <code>GET /api/key/&lt;key&gt;</code> without a catalog filter returns rows for both builds — name rows, copies and links are tagged per catalog, so presence/absence per build is directly readable. For digest-level changes on one file, compare the <code>digest</code> fields of its provider rows across catalogs.</p>
+</section>
+
+<section id="bulk">
+<h2>"I need 50,000 rows, not 25"</h2>
+<p>List endpoints cap at <code>limit=1000</code> per call — page with <code>offset</code>. For genuinely bulk exports, the read-only SQL endpoint with a <code>COPY</code>-capable client is the right tool; keep <code>LIMIT</code> sane and page by key ranges. The database is sized for queries, not for shipping the 30&nbsp;GB elsewhere — that is the whole point.</p>
+</section>

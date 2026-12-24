@@ -1,0 +1,141 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Traffic exceptions • EDGEdb</title><style>/*HUD*/
+body{max-width:1460px;padding:0 3vw 36px;margin:auto}
+main,.cards{display:grid;gap:16px;grid-template-columns:minmax(270px,30%) minmax(0,1fr)}
+section{min-width:0;background:var(--panel);border-top:2px solid var(--cyan);padding:20px;overflow-wrap:anywhere}
+.cards{grid-template-columns:repeat(4,1fr);margin-bottom:24px}
+.cards div{background:var(--panel-2);clip-path:var(--cut);padding:14px 20px;color:var(--label);font-size:17px}
+.cards b{font:700 28px var(--display);display:block;color:var(--yellow)}
+select,input{padding:8px;min-width:0;max-width:100%}
+section select,input{width:100%;margin-bottom:10px}
+nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#list button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--label);padding:11px;overflow-wrap:anywhere}
+#list button[aria-pressed=true],#list button:hover{background:var(--selected);color:var(--fg);box-shadow:inset 3px 0 var(--yellow)}
+#list{margin:14px 0}
+small,footer,.note{font:400 12px/1.7 var(--mono);color:var(--dim);display:block}
+#list small{color:var(--cyan)}
+h2{color:var(--yellow);font-size:24px;margin:10px 0;word-break:break-word}
+h3{border-bottom:1px solid var(--edge);font-size:17px;padding-bottom:8px}
+#result{border-color:var(--yellow)}
+nav a,#detail a{display:inline-block;font:500 13px var(--mono);margin-right:14px}
+footer{padding:20px 0;overflow-wrap:anywhere}
+p{margin:10px 0}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:20px 0}
+.meters div{padding:10px 16px;color:var(--label);background:var(--panel-2)}
+.meters b{display:block;font:500 16px var(--mono);color:var(--cyan)}
+svg{width:100%;display:block;background-color:var(--bg);background-image:var(--grid);background-size:24px 24px}
+#detail a{margin-top:7px}.warn{color:var(--alert)}
+@media(max-width:830px){main{display:block}.cards{grid-template-columns:1fr 1fr;gap:8px}.cards div,section{padding:12px}.cards b{font-size:22px}#list{max-height:215px;overflow:auto}}
+</style>
+<header class=hud-top><div class=edge-brand>EDGE<b>core</b></div><nav><a id=phase>← Phase 3</a><a id=traffic>Traffic atlas</a><select id=build aria-label="Stock build"><option value=stock251>Stock 2.51</option><option value=stock25>Stock 2.5</option></select></nav></header>
+<div class=hud-hero><div class=hud-label>03 / World structures • Offline inspection</div><h1>Traffic <span>exceptions</span></h1>
+<p id=intro></p></div><div id=cards class=cards></div>
+<main><section>
+<select id=filter aria-label="Evidence group"><option value=pairs>All pair differences</option><option value=length>Length only</option><option value=anchor>Anchor only</option><option value=both>Length and anchor</option><option value=singles>Single directions</option><option value=kabuki>Kabuki balconies</option><option value=resources>Missing workspots</option><option value=zero>Two zero words</option></select>
+<input id=q type=search aria-label="Search records" placeholder="Road, node ID, file or sector">
+<small id=total aria-live=polite></small><div id=list></div>
+<nav><button id=prev class=hud-action>Previous</button><button id=next class=hud-action>Next</button></nav>
+</section><section id=result><nav><span class=hud-label id=kind></span><button id=save class=hud-action>Save JSON</button><button id=txt class=hud-action>Save text</button></nav><div id=detail></div></section></main>
+<footer id=footer></footer>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US'),m=v=>v.toFixed(6)+' m',mm=v=>(v*1000).toFixed(4)+' mm',detail=$('detail');
+let cat,stock,items,offset,index,group;
+const labels={length:'Length only',anchor:'Anchor only',both:'Length and anchor'};
+function el(parent,tag,text,css){let e=document.createElement(tag);e.textContent=text;if(css)e.className=css;parent.append(e);return e}
+const add=(text,tag='p',css)=>el(detail,tag,text,css);
+function link(v,text,extra){
+ let params=new URLSearchParams({catalog:cat,key:v.key||v.source,sid:v.sid,ordinal:v.ordinal,structure:'1',structureSnapshot:stock.snapshot,...extra});
+ let a=add(text+' ↗','a');a.href='http://127.0.0.1:8765/#'+params;a.target='_blank';a.rel='noreferrer';
+}
+function tail(v,i,text){link(v,text,{structureView:'structureWorld',worldGroup:'tails',worldOffset:40*Math.floor(i/40),worldEntry:i})}
+function source(v,title){
+ add(title+' · Lane '+v.laneIndex+' · '+m(v.distance),'h3');
+ add('Archive '+v.sid+' / row '+v.ordinal+' / chunk '+v.chunk+' / byte '+v.offset,'small');
+ add('First anchor error '+mm(v.firstError)+' · Second anchor error '+mm(v.secondError),'small');
+ tail(v,v.handleRecord,'Handle '+v.handleRecord);tail(v,v.parentRecord,'Parent '+v.parentRecord);
+ const src=stock.lanes[v.sid];
+ link(src.profile,'Persistent lane',{chunk:0,byteOffset:v.profileOffset});
+ link(src.polygon,'Polygon root',{chunk:0});add('Polygon appendix record at byte '+v.polygonOffset,'small')
+}
+function chart(r){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 720 174');svg.setAttribute('role','img');svg.setAttribute('aria-label','Road plan with forward and reverse anchors');
+ detail.append(svg);
+ const xs=r.line.map(p=>p[0]),ys=r.line.map(p=>p[1]),mid=v=>(Math.min(...v)+Math.max(...v))/2,span=v=>Math.max(...v)-Math.min(...v);
+ const scale=Math.min(670/(span(xs)||.01),130/(span(ys)||.01)),xy=p=>[360+(p[0]-mid(xs))*scale,87-(p[1]-mid(ys))*scale];
+ function mark(tag,attrs){const e=document.createElementNS(svg.namespaceURI,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);svg.append(e)}
+ mark('polyline',{points:r.line.map(xy).join(' '),stroke:'#8a93a8','stroke-width':3,fill:'none'});
+ function dot(p,r,fill,stroke){let [cx,cy]=xy(p);mark('circle',{cx,cy,r,fill,stroke,'stroke-width':2})}
+ r.line.forEach(p=>dot(p,3,'#e3e6ee','#e3e6ee'));
+ dot(r.forward.vectors,10,'none','#fcee0a');dot(r.reverse.vectors,5,'#19f3ff','#19f3ff');
+ add('Plan view · Yellow ring = forward · Cyan dot = reverse · '+r.line.length+' vertices. Small gaps can overlap at this scale.','small')
+}
+function title(v){return (v.spot||v.name||v.road||v.nodeRefs?.[0].nodeRef||'Workspot words +4 and +32').split(/[\\/]/).pop().replace(/^#/,'')}
+function show(){
+ let v=items[index];$('result').hidden=!v;detail.replaceChildren();if(!v)return;
+ $('kind').textContent=labels[v.category]||$('filter').selectedOptions[0].textContent;
+ add(title(v),'h2');if(v.globalNodeId)add('Global node ID '+v.globalNodeId,'small');
+ if(group==='pairs'){
+  add(v.road+' · '+v.sector,'small');
+  add(v.category==='length'?'The two directions meet. The parent value exceeds the measured road length.':v.category==='anchor'?'The lane length agrees. The two distances stop at slightly different points.':'The parent value exceeds the measured road length and the two distances stop at different points.');
+  const box=add('','div','meters');
+  for(let [label,value] of [['Parent +53',m(v.parentLength)],['Persistent lane',m(v.persistentLength)],['Sum of both distances',m(v.recordedSum)],['Original difference',m(v.difference)],['Length contribution',m(v.parentDifference)],['Anchor separation',mm(v.anchorGap)]])el(el(box,'div',label),'b',value);
+  chart(v);
+  add('Subtract both contributions from the original difference. The signed remainder is '+mm(v.unexplained)+'.');
+  if(v.nearestSameRefLengthGap>.001)add('No lane with the same road reference in either archive matches the parent within 1 mm. The smallest gap is '+m(v.nearestSameRefLengthGap)+'.');
+  if(v.anchorGap>.001)add('One direction lands on a vertex. The other lands at the closest point on the road to the workspot pose.');
+  source(v.forward,'Forward');source(v.reverse,'Reverse');
+ }else if(group==='singles'){
+  add('No opposite record shares this parent and ID. We can still check both anchors against the persistent lane.');
+  add('Parent +53 is '+m(v.parentFloat53)+'. Lane length is '+m(v.persistentLength)+'.');
+  source(v,v.parentFlag?'Reverse':'Forward');
+ }else if(group==='kabuki'){
+  add('Named and persistent, with no placement by this ID. The road anchor and the balcony position are distinct.','p','warn');
+  add(v.nodeRefs[0].nodeRef,'small');
+  const pos=v.persistent[0];add('Position '+pos.position.map(m).join(' / ')+' · Yaw '+pos.yaw.toFixed(4)+'°');
+  tail(pos,pos.index,'Persistent spot');
+  for(let a of v.uses){add('Archive '+a.sid+' / row '+a.ordinal+' · Road anchor '+m(a.anchorBelow)+' lower');add('Pose error '+mm(a.poseError)+' · Yaw difference '+a.yawError.toFixed(6)+'°','small');tail(a,a.handleRecord,'Handle '+a.handleRecord)}
+ }else if(group==='resources'){
+  add(v.name,'small');add(v.key,'small');
+  add('No stock provider. Same filename among named providers · '+v.sameFilename.length,'p','warn');
+  add(v.fields.length+' bound fields across '+v.headers.length+' header imports. '+v.fieldUses+' fields belong to traffic placements on '+v.ids+' IDs.');
+  for(let t of v.traces)add(t.globalNodeId+' · '+t.nodeRefs[0].nodeRef,'small');
+  add('Bound fields','h3');
+  for(let f of v.fields){add(f.sourceName,'small');link(f,(f.trafficPlacement?'Traffic':'Other')+' / '+f.sid+' / '+f.ordinal+' / '+f.chunk+' / '+f.path,{chunk:f.chunk,byteOffset:f.offset})}
+ }else{
+  add('Across '+n(v.zeroWordRecords)+' workspot rows in '+n(v.sectorCopies)+' sector copies, all '+n(v.zeroWordsTested)+' four-byte observations are zero. The two slots account for '+n(v.zeroWordsTested*4)+' bytes. Their purpose is unknown.');
+  add('The first slot follows the distance. The second sits between the two three-component vectors and the global ID. The parent record has a separate layout.');source(stock.pairs[0].forward,'Example')
+ }
+}
+function list(){
+ $('list').replaceChildren();
+ for(let i=offset;i<Math.min(items.length,offset+7);i++){
+  const v=items[i],b=el($('list'),'button',title(v));b.setAttribute('aria-pressed',i===index);
+  el(b,'small',group==='pairs'?labels[v.category]+' / '+m(v.difference)+' / '+v.forward.sid:group==='resources'?v.fields.length+' fields':v.globalNodeId||'All compiled records');b.onclick=()=>{index=i;list();show()}
+ }
+ $('total').textContent=items.length?(offset+1)+'–'+Math.min(offset+7,items.length)+' of '+n(items.length):'No matches';
+ $('prev').disabled=!offset;$('next').disabled=offset+7>=items.length;
+}
+function page(i){offset=index=i;list();show()}
+function filter(){
+ const f=$('filter').value,q=$('q').value.trim().toLowerCase();group=labels[f]?'pairs':f;
+ items=(group==='zero'?[stock.counts]:stock[group]).filter(v=>(!labels[f]||v.category===f)&&(!q||JSON.stringify(v).toLowerCase().includes(q)));page(0)
+}
+function build(){
+ cat=$('build').value;stock=data.catalogs[cat];const c=stock.counts;
+ $('phase').href='Phase3.html#catalog='+cat;$('traffic').href='Traffic.html#catalog='+cat;
+ $('intro').textContent='All '+n(c.exceptions)+' distance differences are accounted for within 1 mm. Compare each parent value with the persistent lane and see where the two directions meet.';
+ $('cards').replaceChildren();
+ for(let [value,label] of [[n(c.lengthOnly),'Length only'],[n(c.anchorOnly),'Anchor only'],[n(c.both),'Both effects'],[mm(c.maxUnexplained),'Largest remainder']]){const div=el($('cards'),'div','');el(div,'b',value);div.append(label)}
+ $('footer').textContent=n(c.compiledUses)+' road entries checked against '+n(c.laneRows)+' lanes. Both anchors match the lane at the recorded distance and 3 m farther, capped at the end. Source links require the local explorer. Static evidence only. Snapshot '+stock.snapshot;
+ filter()
+}
+function save(json){
+ const v=items[index],head={version:data.version,generation:data.generation,catalog:cat,snapshot:stock.snapshot,group};
+ const payload=json?JSON.stringify({...head,record:v,sources:stock.lanes},null,2):[cat,stock.snapshot,detail.innerText,...Array.from(detail.querySelectorAll('a'),a=>a.textContent+' '+a.href)].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([payload],{type:json?'application/json':'text/plain'}));a.download='traffic-'+cat+'-'+group+'-'+index+(json?'.json':'.txt');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+const requested=new URLSearchParams(location.hash.slice(1));if(requested.get('catalog')==='stock25')$('build').value='stock25';
+$('save').onclick=()=>save(true);$('txt').onclick=()=>save(false);$('prev').onclick=()=>page(offset-7);$('next').onclick=()=>page(offset+7);$('q').oninput=filter;$('filter').onchange=filter;$('build').onchange=build;build()
+</script></html>

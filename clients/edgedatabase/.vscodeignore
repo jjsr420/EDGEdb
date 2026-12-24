@@ -1,0 +1,7 @@
+src/**
+esbuild.mjs
+tsconfig.json
+test-ext.cjs
+scan_tmp.py
+**/*.ts
+node_modules/**

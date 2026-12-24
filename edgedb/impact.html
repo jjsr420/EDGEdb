@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDGEdb · Material inspector</title>
+<style>/*EDGE_HUD*/
+body{margin:0 auto;padding:0 3.5% 36px;max-width:1660px;overflow-wrap:anywhere}
+main{background-image:var(--grid);background-size:32px 32px}
+header .edge-brand{margin-right:22px}
+hud-hero,h1,h2,h3,p{margin:0} h2{font:700 24px/1.22 var(--display)}h3{font:700 19px var(--display);color:var(--cyan);margin-top:17px}
+.hud-hero{padding:25px 0 15px}.hud-hero p{margin-top:7px}
+form{display:grid;grid-template-columns:130px minmax(190px,2fr) 210px minmax(150px,1fr) auto;gap:10px;align-items:end}
+button,select,input,.link{background:var(--panel-2);border:1px solid var(--edge);color:var(--fg);padding:7px 10px;font:600 17px var(--body);min-height:39px;max-width:100%;text-align:left;text-decoration:none}
+button,.link{cursor:pointer}label{font:500 11px var(--mono);letter-spacing:.08em;color:var(--label);text-transform:uppercase;min-width:0}
+input,select{display:block;width:100%;margin-top:6px}button:hover,.link:hover{border-color:var(--cyan);color:var(--cyan)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0}
+.row button,.link{font:600 16px var(--body);min-height:32px;padding:5px 10px}
+.row button:disabled{opacity:.4}
+.strip{background:var(--panel);border-left:2px solid var(--yellow);padding:11px 15px;margin:20px 0 10px}
+.strip code{color:var(--label);font-size:13px}
+#state{color:var(--cyan);font:500 12px var(--mono);text-transform:uppercase}
+#note{color:var(--label);font-size:17px}.grow{flex:1}
+.columns{display:grid;grid-template-columns:minmax(260px,34%) minmax(0,1fr);gap:15px}
+#list,article{border:1px solid var(--line);background:var(--panel);align-self:start;min-width:0}
+#list{max-height:650px;overflow:auto;scrollbar-gutter:stable}
+#list button{display:block;width:100%;margin:0;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line);background:var(--panel);padding:11px 14px}
+#list button[aria-current=true],#list button:hover{background:var(--selected);color:var(--yellow);border-left-color:var(--yellow)}
+small{display:block;font:500 12px/1.6 var(--mono);color:var(--dim);margin-top:4px}
+article{border-top:2px solid var(--yellow);padding:20px;color:var(--fg)}
+article p{line-height:1.38;margin:9px 0}
+.good{color:var(--green)}.warn{color:var(--yellow)}
+.block{border-top:1px solid var(--edge);padding:11px 0}
+.block button{border:0;background:none;color:var(--cyan);padding:3px 0;display:block;min-height:26px}
+.block button:hover{text-decoration:underline}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.facts div{padding:10px;background:var(--panel-2);border-bottom:1px solid var(--line)}
+.facts span{font:500 15px var(--mono);display:block}
+summary{cursor:pointer}pre{white-space:pre-wrap;font:400 13px/1.6 var(--mono);color:var(--label);max-height:410px;overflow:auto}
+@media(max-width:1030px){form{grid-template-columns:1fr 2fr 1fr}#list{max-height:550px}}
+@media(max-width:720px){form{grid-template-columns:1fr 1fr}.columns{grid-template-columns:minmax(0,1fr)}#list{max-height:215px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}article{padding:12px}.hud-hero{padding:16px 0}#term{grid-column:1/-1;grid-row:1}.hud-top{gap:8px}}
+</style></head>
+<body><header class="hud-top"><div><a class="edge-brand" href="/"><b>EDGE</b>CORE</a><span class="status"><span class="edge-dot"></span>Local · Phase 03</span></div><a id="classificationOpen" href="/classifications">Reference classifications ↗</a><a id="back" href="/">← Resource explorer</a></header>
+<main><section class="hud-hero"><h1>Material <span>inspector</span></h1><p>Follow a character choice to its meshes, material layers and textures. Start with a texture to trace its consumers.</p></section>
+<form id="find"><label>Build<select id="build"><option value="stock251">2.51</option><option value="stock25">2.5</option></select></label>
+<label id="term">Depot path or ID<input id="key" maxlength="1024" required></label>
+<label>View<select id="group"></select></label>
+<label>Exact name<input id="name" placeholder="All names" maxlength="256"></label><button class="hud-action">Inspect ↗</button></form>
+<nav class="row" id="samples"><span class="hud-label">Examples</span></nav>
+<div class="strip"><span id="state" role="status">Loading</span><br><code id="path"></code><p id="note"></p></div>
+<div class="row"><button id="prev">← Previous</button><button id="next">Next →</button><span class="grow"></span><button id="text">Save text ↓</button><button id="json">Save JSON ↓</button></div>
+<div class="row" id="modes"></div><div class="columns"><div id="list"></div><article id="detail"></article></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), groupNames={applicable:'Texture · applicable variants',possible:'Texture · possible variants',indirect:'Texture · indirect users',excluded:'Texture · excluded paths',equipment:'Equipment parameters',loot:'Loot assignments',parts:'Declared parts',bones:'Rig hierarchy',passes:'Shader passes',choices:'Template choices',components:'Component meshes',overrides:'Part overrides',attachments:'Attachment slots',materials:'Mesh materials',fields:'Material fields',sources:'Material consumers',users:'Mesh users',skinning:'Rig users',sectors:'Sector mesh fields',cooked:'Cooked sector uses'};
+for(const [id,name] of Object.entries(groupNames))$('group').add(new Option(name,id));
+const examples=[['Vendor template','16981794023684367237','choices'],['Head materials','17550195990415026491','materials','01_ca_pale'],['Texture consumers','16647747627879665183','sources'],['Part overrides','10012770942481960097','overrides'],['Rig bindings','3830612908009423950','skinning'],['World placements','1961087418045105513','sectors'],['Cooked mesh','3811412219843576991','cooked'],['Rig hierarchy','14264052059588999261','bones'],['Shared components','10193113560071498966','parts'],['Shader passes','9714784765942412','passes'],['Equipment','1925576907472423714','equipment'],['Loot','948076956119145290','loot'],['Turret slot','3843054550470175322','equipment'],['Changed texture','15813593587299879045','applicable'],['Same name, two IDs','56657985273345661','components']];
+let page,serial=0;
+function el(t,s,c){const e=document.createElement(t);if(s!=null)e.textContent=s;if(c)e.className=c;return e}
+function button(parent,s,f){const b=el('button',s);b.onclick=f;parent.append(b);return b}
+function go(key,group,name,other={}){
+ const p=new URLSearchParams({catalog:$('build').value,key,group,...other});if(name)p.set('name',name);
+ const hash='#'+p;if(hash===location.hash)load();else location.hash=hash;
+}
+for(const [s,k,g,n] of examples)button($('samples'),s,()=>go(k,g,n));
+function browse(target,title,group,name,parent,extra){
+ if(target)button(parent,title,()=>go(target,group,name,extra));
+}
+function download(json){
+ if(!page)return;
+ const url=URL.createObjectURL(new Blob([json?JSON.stringify(page,null,2):page.report],{type:json?'application/json':'text/plain'}));
+ const link=el('a');link.href=url;link.download='EDGEdb-'+page.catalog+'-'+page.group+'-'+page.offset+(json?'.json':'.txt');link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('json').onclick=()=>download(true);$('text').onclick=()=>download(false);
+const last=s=>s?.split('\\').at(-1);
+function select(r,i){
+ const detail=$('detail'),list=$('list'),group=page.group;
+ [...list.children].forEach((b,n)=>b.setAttribute('aria-current',String(n===i)));
+ const status=r.classification||r.selection||r.lookState||r.status||r.state||r.boneStatus||'recorded';
+ detail.replaceChildren(el('div',groupNames[group]+' / '+(page.offset+i+1),'hud-label'),el('h2',r.label));
+ const subtitle=r.sourceName||r.k;
+ if(subtitle)detail.append(el('small',subtitle));
+ const facts=el('div',null,'facts');
+ for(const [k,v] of Object.entries({'Match':status,'Component ID':r.compiled?.ident||r.componentId,'Package object':r.obj,'Archive / row':r.sid!=null?r.sid+' / '+r.ordinal:null,'Object':r.chunk??r.definition,'Appearance':r.variant||r.internal,'Mesh look':r.lookName||r.appearance,'Chunk slot':r.seq,'Material entry':r.entry,'Stored at byte':r.at??r.offset,'Mask':r.mask,'Slot':r.slot,'Bone':r.bone,'Rig bone names':r.boneStatus,'Placements':r.placements,'Field':group==='sectors'?r.field:null})){
+  if(v==null||typeof v==='object')continue;
+  const box=el('div');box.append(el('small',k),el('span',v,k==='Match'?(v==='exact'?'good':'warn'):''));facts.append(box);
+ }
+ detail.append(facts);
+ const actions=el('div',null,'row');detail.append(actions);
+ function classification(parent,key){
+  const c=page.referenceClassifications?.[key];if(!c)return;
+  const a=el('a',c.labels.join(' · ')+' ↗','link');
+  a.title=c.reason;a.href='/classifications#q='+encodeURIComponent(key);parent.append(a)
+ }
+ for(const key of new Set([r.target,r.k,r.parent,r.mesh]))classification(actions,key);
+ if(r.classification){
+  detail.append(el('h3',r.reason));
+  if(r.caller)browse(r.caller.key,'Template · '+r.caller.name,'choices',r.caller.name,actions,{sid:r.caller.sid,ordinal:r.caller.ordinal});
+  if(r.component){
+   detail.append(el('p',(r.variant||'Unnamed definition')+' → '+r.component+' → '+last(r.meshName||r.mesh)));
+   browse(r.k,'Compiled definition','components',null,actions,{sid:r.sid,ordinal:r.ordinal,chunk:r.chunk});
+  }
+  detail.append(el('p',r.slots.map(z=>'Slot '+z.seq+' · '+(z.maskBit||'unselected')+' · LOD '+(z.lod??'—')).join(' / ')));
+  for(const layer of r.layersToTexture){
+   const block=el('div',null,'block');
+   block.append(el('p',layer.field+' · byte '+layer.offset),el('small','Material owner '+layer.owner+' / '+layer.sources.length+' physical copies'));
+   for(const s of layer.sources)browse(s.k,'Archive '+s.sid+' / '+s.ordinal+' ↗','fields',layer.field,block,{sid:s.sid,ordinal:s.ordinal});
+   detail.append(block)
+  }
+ }
+ if(r.visibility){
+  const v=r.visibility;
+  detail.append(el('h3','Visibility · '+v.state));
+  if(v.n)detail.append(el('p',v.n+' slots · '+v.positive+' set · '+v.negative+' clear · '+v.unspecified+' unspecified'),el('small','Set slots requesting scene / shadows · '+v.scene+' / '+v.shadow));
+  detail.append(el('small','Enable field · '+(r.compiled.enabled==null?'omitted':r.compiled.enabled?'enabled':'disabled')+' · '+v.exposed+' exact template choices'));
+ }
+ if(r.worldVisibility){
+  detail.append(el('h3','Stored world visibility'));
+  if(!r.worldVisibility.length)detail.append(el('p','No matching scalar fields on this owner.'));
+  for(const v of r.worldVisibility)detail.append(el('p',v.field+' · '+v.value),el('small',v.type+' / byte '+v.at));
+ }
+ if(group==='choices'&&r.status==='exact')browse(r.target,'Open '+r.internal,'components',r.internal,actions,{sid:r.targetSid,ordinal:r.targetOrdinal,chunk:r.definition});
+ if(group==='choices'&&r.target)browse(r.target,'Part overrides','overrides',r.internal,actions);
+ if(group==='components'||group==='users'||group==='skinning'){
+  detail.append(el('p',r.meshName||r.mesh));
+  if(r.rigName)detail.append(el('p','Rig · '+r.rigName));
+  if(r.mask==null)detail.append(el('small','No mask stored for this route.'));
+  if(r.slots?.length)detail.append(el('p',r.slots.map(s=>'#'+s.seq+' '+s.name+' · bit '+s.maskBit).join('   /   ')+(r.moreSlots?' …':'')));
+  if(r.example)detail.append(el('p','Mesh bones absent from this rig · '+r.example.join(', '),'warn'));
+  browse(r.rig,'Rig users','skinning',null,actions);
+  browse(r.k,'Attachment slots','attachments',r.variant,actions);
+ }
+ if(r.mesh?.startsWith('depot:')){
+  const look=r.lookName||r.appearance;
+  if(r.meshObj>0 && r.packageSources?.length){
+   const source=r.packageSources[0];
+   browse(source.k,'Embedded materials','materials',look,actions,{sid:source.sid,ordinal:source.ordinal,...(r.look!=null?{chunk:r.look}:{})});
+  }else browse(r.mesh,'Mesh materials','materials',look,actions);
+  browse(r.mesh,'Mesh users','users',look,actions);
+  browse(r.mesh,'Sector uses','sectors',null,actions);
+ }
+ if(group==='overrides')browse(r.k,'View component result','components',r.variant,actions,{chunk:r.chunk});
+ if(group==='materials'){
+  browse(r.k,'Mesh users','users',r.lookName,actions);
+  browse(r.k,'Sector uses','sectors',null,actions);browse(r.k,'Cooked uses','cooked',null,actions);
+ }
+ if(['fields','sources'].includes(group)){
+  browse(r.k,'Trace consumers','sources',null,actions);
+  if(r.target){detail.append(el('p',r.targetName));browse(r.target,'Resource fields','fields',null,actions)}
+  if(r.embeddedName)detail.append(el('p','Embedded · '+r.embeddedName));
+  if(r.materials?.length){
+   const seen=new Set();detail.append(el('h3','Material slots'));
+   for(const m of r.materials)if(!seen.has(m.look)){
+    seen.add(m.look);browse(r.k,(m.lookName||'Unnamed look')+' → '+m.name,'materials',m.lookName,detail,{chunk:m.look,sid:r.sid,ordinal:r.ordinal});
+    browse(r.k,'Components using this look','users',m.lookName,detail);
+   }
+   if(r.moreSlots)detail.append(el('small','Showing examples from the first 16 slots. Open Mesh materials for the complete list.'));
+  }
+ }
+ if(r.k){
+  const p=new URLSearchParams({catalog:page.catalog,key:r.k,sid:r.sid,ordinal:r.ordinal,structure:'1',structureSnapshot:page.snapshot,chunk:r.chunk??0});
+  if(group==='sectors')p.set('byteOffset',r.at);
+  if(group==='cooked'){p.set('structureView','structureWorld');p.set('worldGroup','tails');p.set('worldEntry',r.index);p.set('worldOffset',Math.floor(r.index/40)*40)}
+  const a=el('a','Source object ↗','link');a.href='/#'+p;actions.append(a);
+ }
+ (r.layers||[]).forEach((layer,n)=>{
+  const part=el('div',null,'block');part.append(el('h3',n?'Parent material '+n:'Selected material'));
+  if(layer.repeatedNames.length)part.append(el('p','Names repeated closer to the mesh · '+layer.repeatedNames.join(', '),'warn'));
+  for(const ref of layer.fields){
+   const t=ref.targetName||ref.embeddedName||ref.target||'Local object '+ref.embeddedChunk;
+   const line=ref.field.replace(/^values\[\d+\]\./,'')+' → '+last(t);
+   if(ref.target){
+    classification(part,ref.target);
+    if(/\.(xbm|mlmask|texarray|cubemap)$/i.test(t))browse(ref.target,'Changed texture · '+last(t),'applicable',null,part);
+    if(t.endsWith('.mt'))browse(ref.target,'Shader passes · '+last(t),'passes',null,part);
+    const b=button(part,line,()=>go(ref.target,/\.(xbm|mlmask)$/i.test(t)?'sources':'fields'));b.title=t;
+   }else part.append(el('p',line+' · embedded'));
+  }
+  if(layer.parentProviders>1)part.append(el('small',layer.parentProviders+' parent copies. The chain continues only if their content agrees.'));
+  if(layer.moreFields||layer.cycle||layer.depthLimit)part.append(el('p','Partial chain. See record details.','warn'));
+  detail.append(part);
+ });
+ if(r.pid&&['overrides','components','users'].includes(group))browse(r.k,'Declared parts','parts',null,actions,{sid:r.sid,ordinal:r.ordinal,chunk:r.chunk});
+ if(r.rig)browse(r.rig,'Rig hierarchy','bones',null,actions);
+ if(group==='skinning')browse(page.key,'Rig hierarchy','bones',null,actions);
+ if(group==='parts'){
+  browse(r.part,'Part components','components',null,actions);
+  browse(r.k,'Compiled appearance','components',null,actions,{sid:r.sid,ordinal:r.ordinal,chunk:r.chunk});
+  detail.append(el('h3','Shared component identities'));
+  for(const [id,p,a,n,m,t] of r.components||[])detail.append(el('p',(n||'Unnamed')+' · '+t),el('small','ID '+id+' · part object '+p+' → compiled '+a+' · '+(m||'Unnamed')));
+ }
+ if(group==='bones'){
+  detail.append(el('h3','Bone '+r.boneIndex+' · '+(r.parentName?'child of '+r.parentName:'root')));
+  if(r.parentName)browse(page.key,'Parent · '+r.parentName,'bones',r.parentName,actions,{sid:r.sid,ordinal:r.ordinal,chunk:r.chunk});
+  for(const [name,value] of Object.entries(r.transform))detail.append(el('p',name+' · '+value.join(', ')));
+  for(const [field,key,at] of r.retargets)browse(key,field+' · source rig at byte '+at,'bones',null,actions);
+ }
+ if(group==='passes'){
+  detail.append(el('h3','Technique '+r.technique+' / pass '+r.index));
+  for(const [name,value] of Object.entries(r.values))detail.append(el('p',name+' · '+value),el('small','Stored at byte '+r.offsets[name]));
+ }
+ if(r.targetName?.endsWith('.mt'))browse(r.target,'Inspect shader passes','passes',null,actions);
+ if(r.root==='CMaterialTemplate')browse(r.k,'Inspect shader passes','passes',null,actions);
+ if(r.renderLayout){
+  const x=r.renderLayout;
+  detail.append(el('h3','Mesh layout'),el('p',x.looks+' appearances · '+x.chunks+' render chunks · '+x.state));
+  if(x.ordinalMatch===false)detail.append(el('p','Different slot and render counts. Ordinal flags withheld.','warn'));
+  if(r.seq!=null&&x.ordinalMatch)detail.append(el('p','Slot '+r.seq+' · LOD mask '+(r.lodMask??'omitted')+' · '+(r.renderMask??'flags omitted')),el('small','Compared by ordinal only. The engine can apply additional draw conditions.'));
+ }
+ if(r.lookOptions)detail.append(el('h3','Appearance omitted'),el('p','Stored alternatives · '+r.lookOptions));
+ for(const z of r.parentDifferences||[]){
+  detail.append(el('h3','Parent copies disagree · '+last(z.name||z.key)),el('p',z.differences.join(', ')),el('small',z.shadowed+' of '+z.uses+' direct uses repeat every differing parameter name.'));
+  for(const p of z.providers){
+   const b=el('details');b.append(el('summary','Archive '+p.sid+' / row '+p.ordinal));
+   for(const field of z.differences)b.append(el('p',field+' · '+(p.values[field]?.map(v=>v[2]).join(', ')??'omitted')),el('small','Byte offsets · '+(p.offsets[field]?.join(', ')||'—')));
+   detail.append(b);
+  }
+ }
+ if(r.skeletonHosts){
+  const h=r.skeletonHosts;
+  detail.append(el('h3','Host selection · '+h.status),el('p',h.coverage+' of '+h.hosts+' host checks cover the weighted names.'),el('small',h.reason));
+ }
+ if(r.definitions?.length){
+  detail.append(el('h3','Equipment definitions'));
+  for(const d of r.definitions){
+   detail.append(el('p',d.file+' · '+(d.name||d.kind)),el('small','Record at byte '+d.at));
+   if(d.entitySlotName)detail.append(el('p','Physical slot '+d.entitySlotName+' → '+(d.hits.map(a=>a[2]||'unnamed').join(', ')||'no local slot')));
+  }
+ }
+ if(group==='equipment'&&!r.params)detail.append(el('p','This component stores no animation parameters.'));
+ if(group==='equipment'&&r.params){
+  for(const v of r.spellings)detail.append(el('p',v.name+' · candidate from '+v.source));
+  detail.append(el('h3','Attachment parameter '+r.idx),el('p','Slot ID · '+(r.slotID??'omitted')),el('small','Compiled object '+r.obj+' / slot byte '+(r.slotAt??'—')+' / parameter byte '+(r.paramAt??'—')));
+  if(r.candidate)detail.append(el('p','Candidate spelling · '+r.candidate,'warn'));
+  detail.append(el('p','Equal physical slot names in this package · '+r.slotMatches));
+ }
+ if(group==='loot')detail.append(el('h3',r.kind),el('p',r.value??'omitted'),el('small','Object '+r.obj+' / byte '+r.at));
+ if(group==='attachments'||group==='components')browse(r.k,'Equipment parameters','equipment',null,actions);
+ if(r.hostEvidence){
+  const x=r.hostEvidence;
+  detail.append(el('h3','Attachment · '+x.state),el('p',(r.bind||'No binding')+' → '+(r.slot||'no slot')+(x.bone?' → '+x.bone:'')),el('small',x.contexts+' contexts · showing '+x.examples.length));
+  for(const e of x.examples)for(const slot of e.rows)detail.append(el('p',last(slot.source?.name||slot.source?.k||String(slot.package))+' · object '+slot.object+' · byte '+slot.at+' · '+(slot.bone||'bone omitted')));
+ }
+ if(r.identityEvidence){
+  const x=r.identityEvidence;
+  detail.append(el('h3','Override · '+x.state),el('small','A changed ID match without the stored component name is a candidate only.'));
+  for(const m of x.identities)detail.append(el('p',m.component+' · ID '+m.id),el('small','Look '+(m.baseAppearance??'omitted')+' → '+(m.compiledAppearance??'omitted')+' / mask '+(m.baseMask??'omitted')+' → '+(m.compiledMask??'omitted')));
+ }
+ if(r.skinEvidence){
+  const x=r.skinEvidence,t=x.pose;
+  detail.append(el('h3','Weighted bones · '+x.state),el('p',x.bones+' declared · '+(x.active??'unknown')+' active · '+x.contexts+' host contexts'));
+  if(x.linkedGap!=null)detail.append(el('p','Missing on direct rig · '+x.directGap+' / missing with common links · '+x.linkedGap));
+  if(x.completeHosts!=null)detail.append(el('p',x.completeHosts+' contexts cover all active names individually.'));
+  x.providers.forEach((key,i)=>browse(key,'Linked rig · '+last(x.providerNames[i]),'bones',null,actions));
+  if(x.boneExamples.length)detail.append(el('small','Remaining · '+x.boneExamples.join(', ')));
+  if(x.otherRigCount!=null)detail.append(el('small',x.otherRigCount+' catalog rigs contain all remaining names. No additional binding assumed.'));
+  if(t.alternatePose?.comparable){const b=t.alternatePose;detail.append(el('p','Linked rig · '+b.within1mm+' of '+b.comparable+' comparable origins within 1 mm. Maximum '+(b.maxMetres*1000).toFixed(3)+' mm.'))}
+  if(t.comparable)detail.append(el('p','A-pose origin check · '+t.within1mm+' of '+t.comparable+' within 1 mm. Maximum '+(t.maxMetres*1000).toFixed(3)+' mm.'));
+  detail.append(el('small','Names and origin checks alone cannot verify runtime deformation.'));
+ }
+ const technical=el('details');technical.append(el('summary','Full record · JSON'),el('pre',JSON.stringify(r,null,2)));detail.append(technical);
+}
+async function load(){
+ const token=++serial;page=null;$('modes').replaceChildren();
+ const p=new URLSearchParams(location.hash.slice(1));
+ if(!p.has('key')){p.set('key',examples[0][1]);p.set('group','choices')}
+ if(!p.has('catalog'))p.set('catalog','stock251');
+ $('build').value=p.get('catalog');$('key').value=p.get('key');$('group').value=p.get('group');$('name').value=p.get('name')||'';
+ $('classificationOpen').hidden=$('build').value!=='stock251';
+ $('back').href='/#catalog='+$('build').value;$('state').textContent='Reading local index';$('detail').replaceChildren();$('list').replaceChildren();$('path').textContent='';$('note').textContent='';
+ for(const id of ['prev','next','json','text'])$(id).disabled=true;
+ try{
+  const query=new URLSearchParams(p);query.delete('focus');
+  const response=await fetch('/api/impact?'+query);
+  const data=await response.json();if(token!==serial)return;if(!response.ok)throw Error(data.error);
+  page=data;$('group').value=data.group;
+  $('path').textContent=data.name||data.key;$('note').textContent=data.note;
+  $('state').textContent=data.title+' / '+(data.rows.length?'Rows '+(data.offset+1)+' – '+(data.offset+data.rows.length):'No matching records');
+  if(['applicable','possible','indirect','excluded'].includes(data.group)||(data.group==='sources'&&/\.(xbm|mlmask|texarray|cubemap)$/i.test(data.name||''))){
+   for(const k of ['applicable','possible','indirect','excluded','sources']){
+    const b=button($('modes'),k==='sources'?'All material fields':groupNames[k].split(' · ')[1],()=>go(data.key,k,k==='sources'||data.group==='sources'?null:data.filter));
+    b.disabled=k===data.group;
+   }
+  }
+  data.rows.forEach((r,i)=>{
+   const b=button($('list'),(r.seq!=null?'Slot '+r.seq+' · ':'')+r.label,()=>select(r,i));
+   b.append(el('small',[r.variant||r.lookName||last(r.sourceName),r.reason||r.selection||r.status||r.state||r.lookState||r.role].filter(Boolean).join(' · ')));
+  });
+  if(data.rows.length){const index=Number(p.get('focus')) || 0; select(data.rows[index]||data.rows[0],data.rows[index]?index:0)}
+  else $('detail').append(el('p','No stored matches for this resource and view. Clear the exact name or select another view.'));
+  $('next').disabled=data.nextOffset==null;$('prev').disabled=!data.offset;
+  $('json').disabled=$('text').disabled=false;
+  function move(i){p.delete('focus');p.set('offset',i);location.hash=p.toString()}
+  $('prev').onclick=()=>move(Math.max(0,data.offset-30));$('next').onclick=()=>move(data.nextOffset);
+ }catch(e){if(token===serial)$('state').textContent=e.message}
+}
+$('find').onsubmit=e=>{e.preventDefault();go($('key').value.trim(),$('group').value,$('name').value.trim())};
+$('build').onchange=()=>$('find').requestSubmit();
+$('group').onchange=()=>{$('name').value='';$('find').requestSubmit()};
+window.addEventListener('hashchange',load);load();
+</script></body></html>

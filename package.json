@@ -1,0 +1,12 @@
+{
+  "name": "edgedb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Optional Node check for the EDGEdb explorer. Python carries the product; this check only verifies the pages it publishes.",
+  "scripts": {
+    "check:explorer": "node tools/check-explorer.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

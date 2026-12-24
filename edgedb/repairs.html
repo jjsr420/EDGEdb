@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';font-src data:;base-uri 'none'">
+<title>EDGEdb · Repair review</title>
+<style>/*EDGE_HUD*/
+.wrap{max-width:1470px;margin:auto;padding:0 clamp(14px,4vw,58px) 60px}
+header{padding:20px 0;border-bottom:1px solid var(--edge)}
+header a{font:13px var(--mono)}.links,.line{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.links{margin-left:auto}.hold{color:var(--green);font:12px var(--mono);letter-spacing:.09em}
+.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin:30px 0 24px}
+h1,h2,h3,p{margin:0}h1{font:700 clamp(32px,4vw,51px)/1.17 var(--display);letter-spacing:-.03em}
+h1 span{color:var(--yellow)}h2{font:700 clamp(24px,3vw,34px)/1.2 var(--display)}
+h3{font:600 19px/1.4 var(--display);margin-bottom:6px}p{color:var(--label);line-height:1.37}
+select,input{padding:8px 12px;max-width:100%;min-width:0;font-size:17px}label{display:grid;gap:5px}
+main{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(16px,3vw,42px)}
+nav{display:flex;flex-direction:column;gap:4px;align-self:start;position:sticky;top:8px;max-height:calc(100vh - 18px);overflow:auto;padding-right:5px}
+#nav{display:grid;gap:4px;min-width:0}#findStudy{position:sticky;top:0;z-index:2;flex:none;width:100%;margin-bottom:5px;background:var(--bg)}
+nav button,.page{background:var(--sidebar);color:var(--label);border:1px solid var(--line);text-align:left;padding:10px 12px;line-height:1.28}
+nav button{padding:7px 10px;display:grid;grid-template-columns:37px 1fr;align-items:center;font-weight:600}
+nav small{font:11px var(--mono);color:var(--dim)}
+nav [aria-current=true]{color:var(--yellow);border-color:var(--yellow);box-shadow:inset 3px 0 var(--yellow);background:var(--warn-bg)}
+nav [aria-current=true] small{color:inherit}nav button:hover,.page:enabled:hover{border-color:var(--cyan);color:var(--cyan)}
+.page:disabled{color:var(--dim)}article{min-width:0;overflow-wrap:anywhere}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;background:var(--panel);padding:20px 24px;clip-path:var(--cut);border-top:2px solid var(--yellow)}
+#summary{font-size:20px;margin-top:10px}#metric{font:700 clamp(30px,3vw,44px)/1.2 var(--display);color:var(--yellow)}
+#number{border-left:1px solid var(--edge);padding-left:20px}
+article{container-type:inline-size}
+@container (min-width:572px) and (max-width:863px){#findings .card:last-child:nth-child(odd){grid-column:1/-1}}
+#findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin:14px 0}
+.card{background:var(--sidebar);border:1px solid var(--line);padding:14px 17px}
+.card h3{color:var(--cyan);font-size:17px}
+.open{padding:12px 16px;border-left:3px solid var(--red);background:#200f19}
+.open b{color:var(--alert);margin-right:9px}section{margin-top:23px}
+.tools{margin:18px 0;display:flex;align-items:center;flex-wrap:wrap;gap:15px}.tools a{font-size:16px}
+#directory select{max-width:100%}#directory .line{margin:10px 0}#dirCount{font:13px var(--mono)}#filter{display:flex;gap:9px;flex-wrap:wrap}input{flex:1 1 200px}
+.row{background:var(--panel);border-bottom:1px solid var(--edge);padding:12px 16px;overflow-wrap:anywhere}
+.row p{margin:5px 0}.row b{font:600 17px var(--display)}
+.row>b{display:block}.verdict{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0 5px}
+.verdict span,.verdict a{font:500 12px/1.45 var(--mono)}
+.verdict span{color:var(--label);background:var(--bg);border:1px solid var(--edge);padding:3px 7px}
+.verdict [data-flag=risk]{color:var(--alert)}.verdict [data-flag=unexplained]{color:var(--yellow)}
+.verdict [data-flag=conditional],.verdict [data-flag=compiled],.verdict [data-flag=class]{color:var(--cyan)}
+.verdict [data-flag=handled]{color:var(--green)}.verdict .primary{border-color:currentColor}
+.verdict a{padding:4px 3px}.row p.reason{color:var(--fg);margin:6px 0 10px}
+code,.code{font:12px/1.6 var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:4px}
+.details div{padding:8px;background:var(--panel-2);display:flex;flex-direction:column}
+.details strong{font:600 23px var(--display)}details{margin:16px 0}summary{margin:7px 0}
+.trace{background:var(--bg);padding:12px;border-left:2px solid var(--edge);margin:8px 0}.trace p{font-size:16px}.trace code{display:block;color:var(--label)}.trace .tag{margin-top:4px}#pages{justify-content:space-between;margin:12px 0}.page{padding:6px 12px}#count{font:13px var(--mono)}
+#evidence{margin-top:20px}.tag{font:12px var(--mono);color:var(--green);display:block}
+#snapshot{display:block;color:var(--dim);margin-top:26px}#menu{display:none}
+@media(max-width:900px){main{grid-template-columns:1fr}nav{display:none}#menu{display:grid;margin-bottom:14px}.links{margin:0}.hero{margin:21px 0 14px}.lead{padding:15px}.hud-top{flex-wrap:wrap}}
+@media(max-width:590px){.lead{grid-template-columns:1fr}#number{border:0;padding:0}#summary{font-size:18px}.links{gap:9px}header{padding:14px 0}.tools{gap:10px}select{width:100%}#count{order:-1;width:100%}.hero label{width:100%}}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="wrap"><header class="hud-top"><div class="line"><span class="edge-brand"><b>EDGE</b>core</span><span class="hold">PHASE 5 COMPLETE</span></div>
+<div class="links"><a href="../REPORT.html">Overview</a><a href="Selection.html">Selection</a><a href="Gameplay.html">Gameplay</a><a href="FreshInstall.html">Fresh install</a><a href="../docs/REPAIRS.md">Guide ↗</a></div></header>
+<div class="hero"><div><div class="hud-label">Selected game files / Offline review</div><h1>Repairs</h1></div>
+<label><span class="hud-label">Catalog</span><select id="catalog"><option value="stock251">Cyberpunk 2077 · 2.51</option><option value="stock25">2.5_RedModFix</option></select></label></div>
+<label id="menu"><span class="hud-label">Study</span><select id="study"></select></label>
+<main><nav aria-label="Studies"><input type="search" id="findStudy" aria-label="Find a study" placeholder="Find a study"><div id="nav"></div></nav><article>
+<div class="lead"><div><div id="phase" class="hud-label"></div><h2 id="title"></h2><p id="summary"></p></div><div id="number"><div id="metric"></div><div id="unit" class="hud-label"></div></div></div>
+<div id="findings"></div><p class="open"><b>Still open</b><span id="boundary"></span></p>
+<div class="tools"><button class="hud-action" id="export">Save JSON ↓</button><a id="source" href="#">Full evidence ↗</a><a id="all" href="../planning/repairs.json">All studies ↗</a></div>
+<details id="measure"><summary>Show all measurements</summary><div id="measures" class="details"></div></details>
+<section id="directory" hidden><h3>Inspect the records</h3>
+<div class="line"><input id="dirSearch" type="search" aria-label="Find a record" placeholder="Name, ID or detail"><select id="dirType" aria-label="Record group"></select></div>
+<div class="line"><button id="dirPrev" class="page">← Previous</button><span id="dirCount" aria-live="polite"></span><button id="dirNext" class="page">Next →</button></div><div id="dirRows"></div></section>
+<section id="index"><h3>Trace an unmatched import</h3>
+<div id="filter"><input type="search" aria-label="Depot ID or path" id="q" placeholder="Import or source ID or path"><select id="slice" aria-label="Filter by evidence"><option value="all">All imports</option><option value="bothBuilds">Missing in both builds</option><option value="exactOwner">Identical requester in both</option><option value="changedOwner">Present in both builds, different bytes</option><option value="oneBuild">Present in one build only</option><option value="withEvent">Dialogue event link</option><option value="noEvent">No linked event</option><option value="extraSpeaker">Additional speaker</option><option value="onlyLip">Lip-sync only role</option><option value="map">Supplied English match</option><option value="mixed">Mixed actor results</option><option value="none">No English match in map</option><option value="historic">Revised scene only</option><option value="directClip">Exact spoken clip</option><option value="speech">Speech with no named clip</option><option value="subtitle">Subtitle references</option><option value="strings">All text found elsewhere</option><option value="hasRoot">Has a root path</option><option value="noRoot">No selected root</option><option value="cycle">Starts in a cycle</option><option value="ep1">EP1 gameplay path</option><option value="base">Base gameplay path</option><option value="quest">Quest path</option><option value="world">World path</option><option value="sector">Sector path</option><option value="game">Game file path</option><option value="archive">Archive dependency</option><option value="local">Embedded elsewhere</option><option value="other">Supplied in other build</option></select></div>
+<div id="pages" class="line"><button id="prev" class="page">← Previous</button><span id="count" aria-live="polite"></span><button id="next" class="page">Next →</button></div><div id="rows"></div></section>
+<section id="evidence"><h3>Source examples</h3><div id="examples"></div></section>
+<code id="snapshot"></code></article></main></div>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+'use strict';
+const {report,refs,pool,traces,changes,starts,dialogue,origins,sounds,provenance,events,classifications}=JSON.parse(document.getElementById('data').textContent);
+const el=id=>document.getElementById(id),fmt=n=>typeof n==='number'?n.toLocaleString('en-US'):String(n);
+const set=(id,value)=>el(id).textContent=value;
+function add(node,tag,text,cls=''){const x=document.createElement(tag);x.textContent=text;x.className=cls;node.append(x);return x}
+const live=location.protocol==='http:';
+if(live){
+ const links=document.querySelectorAll('.links a');
+ links[0].href='/';links[1].href='/impact';links[1].textContent='Materials';links[2].href='/gameplay';links[3].hidden=true;
+}
+const params=new URLSearchParams(location.hash.slice(1));
+let cat=params.get('catalog')==='stock25'?'stock25':'stock251', tab=params.get('study')||'refs', page=0,rows=[],current;
+const headings=report.catalogs[cat].studies;
+if(!Object.hasOwn(headings,tab))tab='refs';
+el('catalog').value=cat;
+const classURL=live?'/classifications':'Classifications.html';
+const classLink=add(document.querySelector('.links'),'a','Classifications');
+classLink.href=classURL;
+const flagSelect=add(el('filter'),'select','');
+flagSelect.id='classificationFilter';flagSelect.setAttribute('aria-label','Filter by classification');
+flagSelect.add(new Option('All classifications',''));
+if(classifications){
+ const available=new Set();
+ for(const [key] of refs.stock251)for(const f of classifications.byID[key][1])available.add(f);
+ for(const [flag,label] of Object.entries(classifications.labels)){
+   if(available.has(flag))flagSelect.add(new Option(label,flag));
+ }
+}
+if(tab==='refs'){
+ el('q').value=params.get('q')||'';
+ if(cat==='stock251'&&params.has('flag'))flagSelect.value=params.get('flag');
+ if(params.has('slice'))el('slice').value=params.get('slice');
+ if(!el('slice').value)el('slice').value='all';
+}
+function remember(){
+ const hash=new URLSearchParams({catalog:cat,study:tab});
+ if(tab==='refs'){
+   if(el('q').value.trim())hash.set('q',el('q').value.trim());
+   if(flagSelect.value)hash.set('flag',flagSelect.value);
+   if(el('slice').value!=='all')hash.set('slice',el('slice').value);
+ }else if(current.entries?.length){
+   const q=el('dirSearch').value.trim();
+   if(q)hash.set('q',tab==='fences'&&/^\d+$/.test(q)?'tdb:'+q:q);
+ }
+ history.replaceState(null,'','#'+hash.toString());
+}
+function classification(key){
+ if(tab==='fences'&&/^\d+$/.test(key))key='tdb:'+key;
+ if(cat!=='stock251'||!classifications||!Object.hasOwn(classifications.byID,key))return;
+ const [primary,flags,reason]=classifications.byID[key];
+ return {key,primary,flags,labels:flags.map(f=>classifications.labels[f]),reason};
+}
+function badges(box,key){
+ const info=classification(key);
+ if(!info)return;
+ const bar=add(box,'div','','verdict');
+ info.flags.forEach((flag,i)=>{
+   const badge=add(bar,'span',info.labels[i],flag===info.primary?'primary':'');
+   badge.dataset.flag=flag;
+ });
+ const link=add(bar,'a','View evidence ↗');link.href=classURL+'#q='+encodeURIComponent(info.key);
+ link.setAttribute('aria-label','View classification evidence for '+info.key);
+ add(box,'p',info.reason,'reason');
+}
+for(const [k,row] of Object.entries(headings)){
+ const button=add(el('nav'),'button','');button.dataset.key=k;
+ add(button,'small',row.phase);add(button,'span',row.title);
+ button.onclick=()=>{tab=k;paint();window.scrollTo(0,0)};
+ add(el('study'),'option',row.phase+' · '+row.title).value=k;
+}
+el('findStudy').oninput=()=>{
+ const text=el('findStudy').value.trim().toLowerCase();
+ for(const button of el('nav').children)button.hidden=!button.textContent.toLowerCase().includes(text);
+};
+function eventProof(key){
+ if(!events[cat][key])return null;
+ const [mode,primaryLines,additionalFields,onlyLipsync,additionalDirect,additionalRevised,unboundLines]=events[cat][key];
+ return {mode,primaryLines,additionalFields,onlyLipsync,additionalDirect,additionalRevised,unboundLines};
+}
+function sourceCheck(key){
+ const [classification,sharedGapSlots,identicalGapSlots,peerProviders]=provenance[cat][key];
+ return {classification,sharedGapSlots,identicalGapSlots,peerProviders};
+}
+function list(){
+ const mode=el('slice').value,term=el('q').value.trim().toLowerCase(),flag=flagSelect.value;
+ rows=refs[cat].filter(r=>(!flag||classifications.byID[r[0]][1].includes(flag))&&
+   (!term||r[0].includes(term)||r[1].toLowerCase().includes(term)||
+   origins[cat][r[0]][1].some(([a,,,name])=>pool[a].includes(term)||pool[name]?.toLowerCase().includes(term)))&&
+ ({[mode]:['quest','world','base','ep1','sector','game'].includes(mode)&&starts[cat][r[0]]?.some(x=>x[0]===mode),all:true,cycle:!!origins[cat][r[0]][0].length,hasRoot:!!starts[cat][r[0]],noRoot:!starts[cat][r[0]],
+ bothBuilds:provenance[cat][r[0]][1]>0,exactOwner:provenance[cat][r[0]][2]>0,
+ changedOwner:provenance[cat][r[0]][1]>0&&!provenance[cat][r[0]][2],oneBuild:provenance[cat][r[0]][0]==='one build',
+ withEvent:events[cat][r[0]]?.[1]>0||events[cat][r[0]]?.[2]>0,noEvent:events[cat][r[0]]?.[1]===0&&events[cat][r[0]]?.[2]===0,
+ extraSpeaker:events[cat][r[0]]?.[2]>0,onlyLip:events[cat][r[0]]?.[3]>0,speech:sounds[cat][r[0]]?.[3]>0,
+ directClip:Array.isArray(dialogue[cat][r[0]])&&dialogue[cat][r[0]].some(x=>x[6]>0),
+ subtitle:!!dialogue[cat][r[0]]?.locale,strings:dialogue[cat][r[0]]?.located>0&&dialogue[cat][r[0]].located===dialogue[cat][r[0]].lines,
+ map:r[7]>0,mixed:r[7]>0&&r[7]<r[8],none:r[8]>0&&!r[7],historic:r[9]&&!r[7],archive:r[4]>0,local:r[5]>0,other:r[6]>0})[mode]);
+ page=0;show();
+}
+function traceRows(key){
+ const [owners,actors]=traces[cat][key];
+ const rows=dialogue[cat][key];
+ const paths=(starts[cat][key]||[]).map(([cohort,route])=>({cohort,steps:route.map(([a,b,id])=>({source:pool[a],target:pool[b],evidence:id<0?'compiled package':'catalog edge',id:Math.abs(id)}))}));
+ const result=owners.map(([src,label,sid,ordinal,slot,byte,flag,fields,same,exact,fault])=>({
+  sharedGap:!!same,identicalGap:!!exact,digestMismatch:!!fault,
+  source:pool[src],owner:pool[label],sid,ordinal,slot,byte,flag,
+  fields:fields.map(([chunk,f,at,t])=>({chunk,field:pool[f],at,type:pool[t]})),
+  clips:Array.isArray(rows)?rows.filter(a=>a[0]===sid&&a[1]===ordinal).map(([, ,ref,actor,lines,requested,direct,revised,other,samples])=>({
+   ref,actor,lines,requested,direct,revised,other,samples:samples.map(([line,uid,name,mode,target,chunk,byte])=>({line,stringId:pool[uid],name:pool[name],mode,provider:pool[target],chunk,byte}))})):[],
+  revised:(changes[cat][key]||[]).filter(a=>a[0]===src&&a[1]===sid&&a[2]===ordinal)
+   .map(([, , ,ref,actor,v,change,main,path,entry,target,asset])=>({ref,actor,voice:pool[v],change,scene:pool[main],path:pool[path],entry,provider:pool[target],asset:pool[asset]})),
+  actors:actors.filter(a=>a[0]===src&&a[1]===sid&&a[2]===ordinal).map(([, , ,ref,actor,voice,name,entry,k,p,found])=>
+    ({ref,actor,voice:pool[voice],name:pool[name],entry,provider:pool[k],path:pool[p],present:!!found}))
+ }));
+ const [members,steps]=origins[cat][key];
+ const origin={cycle:members.map(i=>pool[i]),steps:steps.map(([a,b,id,label])=>({source:pool[a],name:pool[label],target:pool[b],evidence:id<0?'compiled package':'catalog edge',id:Math.abs(id)}))};
+ const [lines,supplied,shared,unmatched,example]=sounds[cat][key]||[];
+ const speech=lines?{lines,supplied,shared,unmatched,example}:null;
+ return {catalog:cat,snapshot:report.catalogs[cat].snapshot,importId:key,classification:classification(key),provenance:sourceCheck(key),events:eventProof(key),owners:result,paths,origin,speech,subtitle:rows?.locale?rows:null};
+}
+function save(data,label){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ a.download='EDGEdb-'+cat+'-'+label+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function expand(d,key){
+ if(!d.open||d.dataset.opened)return;
+ d.dataset.opened='1';
+ const data=traceRows(key),download=add(d,'button','Save all source rows ↓','hud-action');
+ download.onclick=()=>save(data,key.slice(6));
+ const trail=add(d,'div','','trace'),chain=data.origin;
+ add(trail,'b',chain.cycle.length?'Full source chain · starts in a cycle':'Full source chain · no incoming reference at start');
+ if(chain.cycle.length)add(trail,'code','Cycle members · '+chain.cycle.join(' · '));
+ for(const step of chain.steps){
+   add(trail,'p',step.name||step.source);
+   add(trail,'code',step.source+' → '+step.target+' · '+step.evidence+' '+step.id);
+ }
+ if(data.paths.length){
+   const x=add(d,'div','','trace');add(x,'b','Shortest paths by starting group');
+   for(const p of data.paths){
+     const view=add(x,'details','');add(view,'summary',p.cohort.toUpperCase()+' · '+p.steps.length+' links');
+     if(!p.steps.length)add(view,'code','The gameplay cache directly references this ID.');
+     for(const step of p.steps)add(view,'code',step.source+' → '+step.target+' · '+step.evidence+' '+step.id);
+   }
+ }else add(d,'p','No route from these six groups. Dynamic callers remain possible.');
+ if(data.speech){
+   const a=data.speech;
+   add(d,'p','Voice maps · '+a.supplied+' of '+a.lines+' lines have primary audio · '+a.shared+' share one file across both fields · '+a.unmatched+' have speech and neither clip name.');
+   if(a.example)add(d,'code','Example audio string ID · '+a.example);
+ }
+ if(data.subtitle){
+   const a=data.subtitle;
+   add(d,'p','Stem match · '+a.scene+' · '+a.locale+' · '+a.located+' of '+a.lines+' stored dialogue IDs supplied in another file.');
+ }
+ let i=0;
+ function more(){
+   for(const r of data.owners.slice(i,i+8)){
+     const x=add(d,'div','','trace');add(x,'b',r.owner);
+     add(x,'p','Archive '+r.sid+' · row '+r.ordinal+' · import '+r.slot+' · byte '+r.byte+' · flag '+r.flag);
+     add(x,'code',r.source);
+     add(x,'p',(r.identicalGap?'Same file and missing import in both builds':r.sharedGap?'Same requester ID and missing target in both builds':'No matching entry for this requester in the other build')+
+       (r.digestMismatch?' · Content digest differs':' · Archive digest matches'));
+     for(const f of r.fields)add(x,'code','Chunk '+f.chunk+' · '+f.field+' · '+f.type+' · byte '+f.at);
+     for(const c of r.clips){
+       add(x,'p','Actor '+c.actor+' · reference '+c.ref+' · '+c.requested+' requested clip names · '+c.direct+' direct · '+c.revised+' via revised scene · '+c.other+' elsewhere');
+       for(const sample of c.samples)add(x,'code',sample.name+' · '+sample.mode+' · '+sample.provider+' · chunk '+sample.chunk+' · byte '+sample.byte);
+     }
+     for(const v of r.revised){
+       add(x,'p','Comparison only · scene change '+v.change+' · voice '+v.voice+' · reference '+v.ref);
+       add(x,'code',v.path+' → '+v.asset);
+     }
+     for(const a of r.actors){
+       add(x,'p',(a.name||'Actor '+(a.actor??'unassigned'))+' · reference '+a.ref+' · voice '+(a.voice||'unknown'));
+       add(x,'span',a.path?('Map row '+a.entry+(a.present?' · supplied':' · missing')+' · '+a.path):'No matching English map entry',a.present?'tag':'code');
+     }
+   }
+   i+=8;
+   if(i<data.owners.length){
+     const next=add(d,'button','Show more source rows','page');
+     next.onclick=()=>{next.remove();more()};
+   }
+ }
+ more();
+}
+function show(){
+ const i=page*10;
+ el('rows').replaceChildren();set('count',rows.length?fmt(i+1)+'–'+fmt(Math.min(rows.length,i+10))+' of '+fmt(rows.length):'No matches');
+ el('prev').disabled=!page;el('next').disabled=i+10>=rows.length;
+ for(const [key,path,uses,fields,dep,local,other,hit,actors,historic] of rows.slice(i,i+10)){
+   const box=add(el('rows'),'div','','row');add(box,'b',path);
+   badges(box,key);
+   add(box,'code','Starting file · '+(pool[origins[cat][key][1][0][3]]||pool[origins[cat][key][1][0][0]]));
+   const facts=[fmt(uses)+' import slots',fmt(fields)+' field uses'];
+   if(starts[cat][key])facts.push('Paths from '+starts[cat][key].map(v=>v[0]).join(', '));
+   const audit=sourceCheck(key);
+   facts.push(audit.identicalGapSlots?'Identical requester in both builds':audit.sharedGapSlots?'Shared entry, requester differs':'Present in this build only');
+   const use=eventProof(key);
+   if(use)facts.push(use.primaryLines||use.additionalFields?fmt(use.primaryLines)+' lines linked to events · '+fmt(use.additionalFields)+' additional speaker fields':'No linked screenplay event');
+   if(use?.onlyLipsync)facts.push(fmt(use.onlyLipsync)+' lip-sync only');
+   if(dep)facts.push(fmt(dep)+' archive entries');
+   if(local)facts.push(fmt(local)+' local copies elsewhere');
+   if(other)facts.push('supplied in other build');
+   add(box,'p',facts.join(' · '));
+   if(actors)add(box,'span',fmt(hit)+' / '+fmt(actors)+' actor rows have an English provider',hit?'tag':'code');
+   const speech=sounds[cat][key];
+   if(speech)add(box,'span',fmt(speech[1])+' / '+fmt(speech[0])+' line uses have primary speech · '+fmt(speech[3])+' with neither named clip','code');
+   const proof=dialogue[cat][key];
+   if(proof?.locale)add(box,'span',proof.lines?proof.located+' / '+proof.lines+' line IDs in other '+proof.locale+' files':'No stored lines in candidate scene','code');
+   if(Array.isArray(proof)&&proof.some(x=>x[6]))add(box,'span','Exact English clip name confirmed','tag');
+   if(historic)add(box,'span','A revised scene supplies an animation for this voice. Comparison only.','code');
+   add(box,'code',key,'import-key');
+   const d=add(box,'details','');add(d,'summary','Inspect callers and fields');d.ontoggle=()=>expand(d,key);
+ }
+}
+let records=[],dirPage=0;
+function directory(query){
+ const entries=current.entries||[],type=el('dirType');
+ el('directory').hidden=!entries.length;
+ el('dirSearch').value=tab==='fences'?query.replace(/^tdb:(?=\d+$)/i,''):query;
+ type.replaceChildren(new Option('All records',''));
+ for(const label of new Set(entries.map(x=>x.state)))type.add(new Option(label,label));
+ filterRecords();
+}
+function filterRecords(){
+ const q=el('dirSearch').value.trim().toLowerCase(),group=el('dirType').value;
+ records=(current.entries||[]).filter(r=>(!group||r.state===group)&&(!q||Object.values(r).some(x=>String(x).toLowerCase().includes(q))));
+ dirPage=0;showRecords();
+}
+function showRecords(){
+ const i=dirPage*10;
+ el('dirRows').replaceChildren();
+ set('dirCount',records.length?fmt(i+1)+'–'+fmt(Math.min(i+10,records.length))+' of '+fmt(records.length):'No matches');
+ el('dirPrev').disabled=dirPage===0;el('dirNext').disabled=i+10>=records.length;
+ for(const record of records.slice(i,i+10)){
+   const row=add(el('dirRows'),'div','','row');
+   add(row,'b',record.title);badges(row,record.key);add(row,'p',record.detail);add(row,'code',record.key+' · '+record.state);
+   if(record.details?.length){
+     const view=add(row,'details','');
+     add(view,'summary','Inspect evidence · '+record.details.length);
+     for(const detail of record.details)add(view,'p',detail,'trace');
+   }
+ }
+}
+el('dirSearch').oninput=()=>{filterRecords();remember()};
+el('dirType').onchange=filterRecords;
+el('dirPrev').onclick=()=>{dirPage--;showRecords()};el('dirNext').onclick=()=>{dirPage++;showRecords()};
+function paint(recordQuery=''){
+ const doc=report.catalogs[cat];current=doc.studies[tab];
+ classLink.hidden=flagSelect.hidden=cat!=='stock251'||!classifications;
+ if(flagSelect.hidden)flagSelect.value='';
+ el('study').value=tab;
+ for(const btn of el('nav').children)btn.setAttribute('aria-current',String(btn.dataset.key===tab));
+ set('title',current.title);set('phase','Phase '+current.phase);set('summary',current.summary);
+ set('boundary',current.open);el('number').hidden=!current.metric;
+ set('metric',fmt(current.counts[current.metric]??''));set('unit',current.label);
+ el('findings').replaceChildren();
+ for(const finding of current.findings){
+   const x=add(el('findings'),'div','','card');add(x,'h3',finding.title);add(x,'p',finding.detail);
+ }
+ el('examples').replaceChildren();el('evidence').hidden=!current.examples.length;
+ for(const x of current.examples){
+   const b=add(el('examples'),'div','','row');add(b,'b',x.title);badges(b,x.id);add(b,'p',x.detail);if(x.id)add(b,'code',x.id);
+ }
+ el('measures').replaceChildren();el('measure').open=false;
+ function metrics(values,prefix=''){
+   for(const [key,value] of Object.entries(values)){
+     if(typeof value!=='number')continue;
+     const m=add(el('measures'),'div','');add(m,'span',prefix+key.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase());add(m,'strong',fmt(value));
+   }
+ }
+ if(current.editions)for(const [e,row] of Object.entries(current.editions))metrics(row.counts,e.toUpperCase()+' · ');
+ else metrics(current.counts);
+ directory(recordQuery);
+ el('index').hidden=tab!=='refs';if(tab==='refs')list();
+ el('source').href=live?'/api/repairs?catalog='+cat+'&group=study&kind='+tab:'../planning/'+current.source;
+ if(live)el('all').href='/api/repairs?catalog='+cat+'&group=overview';
+ set('snapshot','Snapshot '+doc.snapshot+' · '+current.source);
+ remember();
+}
+el('export').onclick=()=>{
+ const data={catalog:cat,snapshot:report.catalogs[cat].snapshot,generation:report.generation,study:tab,evidence:current};
+ if(current.entries)data.matches=records;
+ if(tab==='refs'){
+   data.matches=rows.map(([key,path,slots,fields,dependencies,otherHosts,otherBuild,mapped,actors,historic])=>({key,path,slots,fields,dependencies,otherHosts,otherBuild,mapped,actors,historic,classification:classification(key),provenance:sourceCheck(key),events:eventProof(key),speechUses:sounds[cat][key]?.[1]||0,speechWithoutClips:sounds[cat][key]?.[3]||0,startingFile:pool[origins[cat][key][1][0][3]],cohorts:(starts[cat][key]||[]).map(x=>x[0])}));
+   if(flagSelect.value)data.classificationFilter=flagSelect.value;
+ }else if(cat==='stock251'&&classifications){
+   const ids=new Set([...records.map(x=>x.key),...current.examples.map(x=>x.id)]);
+   const tags=[...ids].map(classification).filter(Boolean);
+   if(tags.length)data.classifications=Object.fromEntries(tags.map(t=>[t.key,t]));
+ }
+ save(data,tab);
+};
+flagSelect.onchange=el('slice').onchange=el('q').oninput=()=>{list();remember()};
+el('next').onclick=()=>{page++;show()};el('prev').onclick=()=>{page--;show()};
+el('catalog').onchange=()=>{cat=el('catalog').value;paint()};el('study').onchange=()=>{tab=el('study').value;paint()};
+paint(tab==='refs'?'':params.get('q')||'');
+if(tab==='refs'&&el('q').value)el('index').scrollIntoView();
+else if(current.entries?.length&&el('dirSearch').value)el('directory').scrollIntoView();
+</script></body></html>

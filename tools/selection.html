@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:">
+<title>EDGEdb · Resource selection</title>
+<style>
+/*HUD*/
+main{max-width:1490px;padding:0 clamp(12px,3.6vw,60px) 30px;margin:auto}
+.brand,nav,.start,.toolbar,.head,.action,.figures,.fact,.compare,.key,footer{display:flex;align-items:center;flex-wrap:wrap;gap:13px}
+.brand,nav{gap:22px}.start,.head,.action,.compare,footer{justify-content:space-between}
+nav,.hud-top .status,.micro,.toolbar label,summary,footer,.number,.lead,.key,.fact span,.action span{font:500 11px/1.5 var(--mono);letter-spacing:.055em;text-transform:uppercase}
+nav,.toolbar label,summary{font-size:12px}
+a{text-decoration:none}.start{padding:24px 0 19px;gap:18px}
+h1{font-size:clamp(31px,3.6vw,52px);letter-spacing:0;line-height:1;margin:0 0 10px}
+h1 span,.number{color:var(--yellow)}
+p{margin:0;color:var(--label);line-height:1.34}
+.toolbar{align-items:end;gap:10px}.toolbar label,footer{color:var(--dim)}
+select{display:block;margin-top:5px;font:700 17px var(--body);padding:0 15px 0 10px;background:var(--panel)}
+select,.toolbar button{height:39px}
+.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{min-width:0;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;position:relative}
+article:before{content:"";position:absolute;top:-1px;left:0;right:0;height:2px;background:var(--rule)}
+.head{padding:17px 20px 0;gap:10px;flex-wrap:nowrap}
+h2{font-size:clamp(20px,1.75vw,25px);margin:0;flex:1;letter-spacing:.01em}
+.number{font-size:13px;margin-right:3px;white-space:nowrap}
+.head svg{flex-shrink:0;color:var(--cyan);width:36px;height:32px;stroke-width:1.8;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round}
+.head svg .em{stroke:var(--yellow)}
+.body{padding:12px 20px 10px;flex:1;display:flex;flex-direction:column;gap:10px}
+.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.fact{display:block;background:var(--panel-2);padding:8px 12px 9px}
+.fact b{font:700 clamp(22px,2vw,30px)/1.18 var(--display);letter-spacing:-.015em;color:var(--fg)}
+.fact:first-child b{color:var(--cyan)}
+.fact span{display:block;color:var(--label);font-size:10px;letter-spacing:.045em;margin-top:2px;line-height:1.4}
+.body p{font-size:17px;line-height:1.38}
+.body strong{color:var(--fg)}
+.chart{margin-top:auto;padding:3px 0 1px}
+.lead{color:var(--dim);font-size:11px}
+.track{display:flex;width:100%;gap:2px;background:var(--panel);margin:7px 0 6px}
+.track i{height:6px;min-width:2px}
+.key{gap:4px 15px;letter-spacing:0;text-transform:none;font-size:11px;color:var(--label)}
+.key i{display:inline-block;height:8px;width:8px;margin-right:6px}
+.action{border-top:1px solid var(--line);margin:0 20px;gap:8px;padding:10px 0 12px}
+.action a{font-weight:700;letter-spacing:.025em}.action span{color:var(--dim);font-size:10px}
+.action a:after{content:"  ↗";font:13px var(--mono)}
+details{margin-top:17px;min-width:0}
+summary{background:var(--panel-2);padding:12px 15px;border:1px solid var(--line);width:100%}
+summary:hover{background:var(--selected)}
+footer{padding:13px 0 0;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.6;color:var(--label)}
+footer a{font-size:12px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;background:var(--sidebar);table-layout:fixed}
+th,td{padding:7px 14px;border-bottom:1px solid var(--line);text-align:right;font:500 14px/1.4 var(--mono)}
+th:first-child{width:49%;text-align:left;font:600 17px/1.3 var(--body);color:var(--fg)}
+thead th{background:var(--panel);color:var(--label)}
+tbody .section th{font:700 16px/1.2 var(--display);color:var(--yellow);background:var(--panel-2);padding:12px 14px;text-transform:uppercase}
+td:last-child{color:var(--cyan)}
+tbody tr:hover{background:var(--accent-bg)}
+small{font-size:15px;line-height:1.6;color:var(--label)}
+.provenance{padding-top:12px}.provenance code{font-size:11px}
+@media(max-width:1060px){.layout{gap:12px}.fact{padding:7px}.fact span{font-size:10px}.body,.head{padding-left:14px;padding-right:14px}.action{margin-inline:14px}.body p{font-size:16px}.action span{font-size:9px}.key{font-size:10px}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.fact b{font-size:24px}.fact{padding:10px}.start{padding-top:18px}.toolbar{flex:1 1 100%}.toolbar label{flex:1}select{width:100%}.body p{font-size:17px}.brand,nav{gap:14px}.action span,.key{font-size:11px}.hud-top{padding:14px 0;gap:12px}h1{font-size:36px}}
+@media(max-width:595px){th,td{padding:6px 4px;font-size:10px}th:first-child{width:34%;font-size:14px}.head{padding-top:12px}.fact span{font-size:9px}.fact{padding:6px}.fact b{font-size:clamp(16px,4.7vw,22px)}.toolbar button{padding:7px;font-size:11px}select{font-size:16px}.hud-top .status{font-size:10px}h1{font-size:32px}.head svg{width:28px}.head h2{font-size:19px}.number{font-size:11px}.key{font-size:10px}.body{gap:9px;padding-top:8px}nav{font-size:11px}}
+@media(max-width:415px){.brand{gap:8px}.edge-brand{font-size:22px}.start h1{font-size:27px}.fact b{font-size:16px}.fact span{font-size:9px;letter-spacing:0;text-transform:none}.head,.body{padding-inline:10px}.action{margin-inline:10px}.toolbar{gap:6px;display:grid;grid-template-columns:minmax(0,1fr) auto}.toolbar button{font-size:10px}select{font-size:14px;padding-inline:4px}.tablewrap{overflow:auto}table{min-width:390px}}
+@media print{main{padding:0}.layout{display:block}article{break-inside:avoid;margin-bottom:1em}.track i,.key i{print-color-adjust:exact}nav,.toolbar,.action,summary{display:none}}
+</style>
+<style>
+@media(min-width:1230px){.layout{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.fact{padding:8px}.fact b{font-size:23px}.head h2{font-size:21px}.head,.body{padding-inline:16px}.action{margin-inline:16px}.head{gap:8px}.fact span{font-size:10px;letter-spacing:0}.key{font-size:10px;gap:6px 10px}}
+.action a{color:var(--cyan)}.action a:hover{color:var(--yellow)}
+.action span{color:var(--label)}.body p{line-height:1.3}
+#drill:empty{display:none}
+#drill{overflow-wrap:anywhere;border-top:2px solid var(--yellow);background:var(--panel);padding:18px}
+#drill h2,#drill h3{margin:5px 0 9px}#drill h2{font-size:27px}
+#drill h3{font-size:18px;color:var(--cyan);line-height:1.3}
+#drill .intro{max-width:980px}#drill p{margin-bottom:10px}
+#drill .back{font:500 12px var(--mono);text-transform:uppercase}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px;align-items:start}
+.sheet{background:var(--sidebar);border:1px solid var(--line);min-width:0;padding:15px}
+.measure{display:flex;justify-content:space-between;gap:5px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;line-height:1.15}
+.measure b{font:500 15px var(--mono);color:var(--yellow)}
+.measure span{min-width:0}.measure span:first-letter{text-transform:uppercase}
+#drill .micro{color:var(--dim)}#drill code{display:block;color:var(--label);font:500 12px/1.6 var(--mono);margin-block:5px 12px}#drill summary{text-transform:none}
+#drill .intro{color:var(--fg)}#drill .example{border-top:1px solid var(--line);padding:14px;background:var(--panel-2);margin-bottom:10px}
+#drill .example a{display:inline-block;font-weight:700}
+pre{white-space:pre-wrap;max-height:400px;overflow:auto;font:400 12px/1.6 var(--mono);padding:10px}
+#drill input{width:100%;height:40px;padding:8px;margin:8px 0}
+#copies summary{font-size:13px}
+#copies details{margin-top:6px}#copies .provider{padding:12px 16px;border-bottom:1px solid var(--edge)}
+#copies .provider p{color:var(--yellow)}
+#copies .provider code{margin:4px 0}
+@media(max-width:870px){.cols{grid-template-columns:minmax(0,1fr)}#drill{padding:10px}.sheet{padding:10px}}
+@media print{#drill a,footer,nav{display:none}}
+</style>
+<style>
+.audit{padding:9px 15px;background:var(--accent-bg);border:1px solid var(--line);border-left:3px solid var(--green);display:flex;flex-wrap:wrap;align-items:center;gap:9px 20px;margin:0 0 16px}
+.audit span{color:var(--green);font:600 12px var(--mono);text-transform:uppercase}.audit a{font-weight:700;margin-left:auto}
+.audit p{font-size:16px;color:var(--label)}
+.action .go{font-weight:700}
+article:last-child:before{background:linear-gradient(90deg,var(--green) 0 56px,var(--line) 56px)}
+.head svg{width:34px;height:30px}
+#drill h2{line-height:1.2}
+.head h2{font-size:clamp(19px,1.48vw,23px)}
+.track i{min-width:1px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.controls input,.controls select{min-width:0;max-width:100%;flex:1 1 275px;min-height:41px;margin:0;padding:6px 10px}
+#drill .controls input{width:auto;margin:0}
+.highlight{font:600 13px var(--mono);color:var(--yellow)}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.actions a{font-weight:600;border:1px solid var(--edge);background:var(--panel-2);padding:6px 12px}
+#drill code{line-height:1.55}
+#drill summary{font-size:13px}
+#drill h3{margin-top:12px}
+#drill .sheet h3:first-child{margin-top:0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px;margin:12px 0}
+.result{border-left:2px solid var(--green);background:var(--panel-2);padding:14px;margin:12px 0}
+#drill .result h3{color:var(--green);margin-top:0}
+#drill .cols .sheet{height:100%}
+.slot{padding:9px 0;border-top:1px solid var(--line)}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}
+.opt div{padding:12px;background:var(--panel-2)}.opt b{color:var(--yellow)}
+@media(max-width:800px){.audit a{margin-left:0}.audit{padding:10px;gap:6px}.head{gap:7px}}
+@media(max-width:450px){.head h2{font-size:17px}.head svg{width:24px}.layout{gap:14px}.head{padding-inline:10px}.audit span{font-size:10px}.action span{font-size:10px}.key{font-size:10px}}
+</style></head><body><main>
+<header class="hud-top"><div class="brand"><a class="edge-brand" href="../REPORT.html"><b>EDGE</b>CORE</a><span class="status"><i class="edge-dot"></i>Phase 03 · Stock data</span></div>
+<nav><a href="../REPORT.html">Scan report</a><a href="Phase3.html">Earlier studies</a><a href="../ROADMAP.html">Roadmap ↗</a></nav></header>
+<div class="start"><div><h1>Resource <span>selection</span></h1><p>Follow stored choices from a character, mesh or world placement to the resources it can use.</p></div>
+<div class="toolbar"><label>Stock build<select id="build"><option value="stock251">Cyberpunk 2077 · 2.51</option><option value="stock25">Cyberpunk 2077 · 2.5</option></select></label><button id="download" class="hud-action">Save JSON ↓</button></div></div>
+<div id="gate" class="audit"><span>✓ 4 / 4 structural checks passed</span><p id="coverage"></p><a id="evidence" href="#view=exit">Review the checks ↗</a></div>
+<section id="cards" class="layout"></section><section id="drill" aria-live="polite"></section>
+<footer><span id="stamp"></span><span>Static evidence · Start <b>Open EDGEdb.cmd</b> for local inspector links.</span></footer></main>
+<script>
+'use strict';
+const data=/*DATA*/;
+const $=id=>document.getElementById(id),fmt=n=>Number(n).toLocaleString('en-US'),last=s=>s?.split('\\').at(-1);
+const ids=['materials','equipment','animation','rigs','visibility','exit'],colors=['var(--cyan)','var(--yellow)','var(--alert)'];
+const icons=[
+'<path d="M4 10 18 3l14 7-14 7ZM4 17l14 7 14-7M4 24l14 7 14-7"/><path class="em" d="m12 10 6-3 6 3-6 3z"/>',
+'<path d="M5 9h26v19H5zM12 8V4h12v4M5 16h10m6 0h10"/><path class="em" d="M15 14h6v6h-6z"/>',
+'<path d="M2 16H8L13 4 20 30 26 9 31 16H36"/><path class="em" d="M3 6h4M3 26h9M26 26h9"/>',
+'<path d="M18 8v11M5 13l13-2 14 2M10 30l8-11 10 11"/><circle class="em" cx="18" cy="5" r="3"/><circle class="em" cx="18" cy="19" r="3"/><circle cx="5" cy="13" r="2"/><circle cx="32" cy="13" r="2"/>',
+'<path d="M2 17Q18 -4 34 17Q18 38 2 17Z"/><circle cx="18" cy="17" r="7"/><circle class="em" cx="18" cy="17" r="3"/>',
+'<path d="M4 4h28v25H4zM4 11h28M11 11v18"/><path class="em" d="m15 20 5 4 8-9"/>'
+];
+
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function link(text,href,cls){const a=el('a',text,cls);a.href=href;return a}
+let cat,view,r;
+function nav(id){return '#'+new URLSearchParams({catalog:cat,view:id})}
+function card(id,title,metrics,body,legend,rows,action,unit){
+ const index=ids.indexOf(id),box=el('article'),h=el('div',null,'head');box.id=id;
+ h.append(el('span','0'+(index+1)+' /','number'),el('h2',title));
+ h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 38 34">'+icons[index]+'</svg>');
+ const b=el('div',null,'body'),fig=el('div',null,'figures');
+ for(const [n,s] of metrics){const v=el('div',null,'fact');v.append(el('b',fmt(n)),el('span',s));fig.append(v)}
+ const chart=el('div',null,'chart'),track=el('div',null,'track'),key=el('div',null,'key');
+ for(const [j,[num,label]] of rows.entries()){
+  const bar=el('i');bar.style.background=colors[j];bar.style.flexGrow=num;bar.title=fmt(num)+' '+label;if(num)track.append(bar);
+  const dot=el('i'),part=el('span');dot.style.background=colors[j];part.append(dot,fmt(num)+' '+label);key.append(part)
+ }
+ chart.append(el('div',legend,'lead'),track,key);b.append(fig,el('p',body),chart);
+ const foot=el('div',null,'action'),dest=data.readers[id]?data.readers[id]+'.html#catalog='+cat:nav(id);
+ foot.append(link(action,dest),el('span',unit));box.append(h,b,foot);$('cards').append(box)
+}
+
+
+function overview(){
+ const m=r.materials.counts,e=r.equipment.counts,a=r.animation.counts,g=r.rigs.counts,v=r.visibility.counts,w=r.world.counts,x=r.exit.counts;
+ card('materials','Material providers',[[m.baseFields,'Parent fields'],[m.conflictKeys,'Conflicting IDs'],[m.baseNoProvider,'Missing links']],
+ 'For '+fmt(m.oneColocatedCopy)+' disputed references, the caller’s archive holds one copy. For '+fmt(m.noColocatedCopy)+', it has none. Archive location alone cannot establish priority.',
+ 'Disputed references by child parameters',[[m.fullyRepeated,'all repeated'],[m.partlyRepeated,'some'],[m.noRepeats,'none']],'Compare providers','Archive evidence');
+ card('equipment','Equipment definitions',[[e.equipmentRoutes,'Item paths'],[e.equippedCharacters,'Characters'],[e.resolvedSlotIDs,'Slots resolved']],
+ 'All 19 attachment IDs have definitions. Panam’s turret record points to slot “turret” and bone “turret_neck”. Explore item pools, conditions and the separate base cache.',
+ 'Compiled parameters with stored slot IDs',[[e.samePackageSlotRows,'local matches'],[e.compiledSlotRows-e.samePackageSlotRows,'unmatched']],'Inspect equipment','EP1 + base');
+ card('animation','Animation priority',[[a.animationSets,'Set files'],[a.competingGroups,'Clip conflicts'],[a.packageAssignments,'Assignments']],
+ 'Oda’s 155 compiled jump positions use a set ranked 90. A set ranked 100 also has the required names. The number alone cannot explain the selection.',
+ 'Equal rig and clip name, multiple sets',[[a.groupsInSameList,'same list'],[a.groupsOnlyAcrossLists,'separate lists']],'Compare priorities','Clips & rules');
+ card('rigs','Rig selection',[[g.routes,'Mesh routes'],[g.hostChecks,'Host checks'],[g.instancedMatches,'New matches']],
+ 'Following animation sets supplies all weighted bone names on '+fmt(g.instancedMatches)+' more routes. A separate host check finds '+fmt(g.someHosts)+' routes with complete bone coverage only on specific hosts.',
+ 'Previously host-dependent routes',[[g.allHosts,'every host'],[g.someHosts,'some hosts']],'Compare hosts','Bone coverage');
+ card('visibility','Visibility conditions',[[w.sectors,'Sectors'],[w.owners,'Mesh owners'],[v.explicitDisabled,'Disabled routes']],
+ 'Local and ray-traced local shadow flags disagree on '+fmt(w.localDisagreement)+' owners. Compare each shadow setting with the referenced geometry and inspect mask bits.',
+ 'Aligned slots on exactly named looks',[[v.set,'set'],[v.clear,'clear'],[v.unknown,'unknown']],'Explore visibility','Draw conditions');
+ card('exit','Changed texture',[[x.applicable,'Applicable'],[x.possible,'Possible'],[x.indirect,'Indirect']],
+ 'A forward scan of '+fmt(x.forwardRoutesScanned)+' compiled routes confirms all '+fmt(x.forwardSlots)+' matching slots. Inspect the exact variants and the reasons for exclusions.',
+ 'Direct candidates for the test texture',[[x.applicable,'applicable'],[x.possible,'possible']],'Inspect texture paths','4 checks passed')
+}
+const drill=$('drill');
+function sheet(parent,title){
+ const s=el('section',null,'sheet');s.append(el('h3',title));parent.append(s);return s
+}
+function table(parent,title,rows){
+ const panel=sheet(parent,title);
+ for(const [name,n] of Object.entries(rows)){
+  const z=el('div',null,'measure');z.append(el('span',name),el('b',fmt(n??0)));panel.append(z)
+ }
+ return panel
+}
+function start(title,body){
+ drill.append(link('← All investigations',nav(''),'back'),el('h2',title),el('p',body,'intro'))
+}
+function cols(){const box=el('div',null,'cols');drill.append(box);return box}
+function inspector(query){return 'http://127.0.0.1:8765/impact#'+new URLSearchParams({catalog:cat,...query})}
+function source(obj){
+ return 'http://127.0.0.1:8765/#'+new URLSearchParams({catalog:cat,key:obj.key,structure:'1',structureSnapshot:r.snapshot,sid:obj.sid,ordinal:obj.ordinal,chunk:obj.chunk,byteOffset:obj.offset})
+}
+function metrics(p,rows){
+ const tiles=el('div',null,'metrics');
+ for(const [label,n] of Object.entries(rows)){const box=el('div',null,'fact');box.append(el('b',fmt(n)),el('span',label));tiles.append(box)}
+ p.append(tiles)
+}
+function materials(){
+ const m=r.materials,c=m.counts;
+ start('Which material copy applies?','Compare the values stored by each physical provider and check what survives a child override. Archive proximity is one hypothesis. No mount order is assumed.');
+ metrics(drill,{'External agreement':c.baseExternalAgreement,'Embedded parents':c.baseEmbedded,'Different parent copies':c.baseConflicts,'No parent provider':c.baseNoProvider});
+ const grid=cols();
+ table(grid,'All uses of the 44 disputed IDs',{'Base material fields':c.baseConflicts,'Other material fields':c.conflictingUsesWithoutBase,'Exactly one copy in same archive':c.oneColocatedCopy,'Several in same archive':c.severalColocatedCopies,'None in same archive':c.noColocatedCopy});
+ table(grid,'Child parameter coverage',{'All differences repeated':c.fullyRepeated,'Some differences repeated':c.partlyRepeated,'No differences repeated':c.noRepeats,'Texture and layer-mask IDs':c.textureKeys,'IDs with differing texture payloads':c.divergentTextures});
+ const b=sheet(drill,'Archive comparison');b.id='compare';
+ b.append(el('p','Search by filename, ID or parameter. A repeated name suggests a child override. The stored copies remain separate.'));
+ const input=el('input'),sel=el('select'),control=el('div',null,'controls'),out=el('div');
+ input.placeholder='Search paths, IDs or parameter names';input.setAttribute('aria-label',input.placeholder);input.type='search';sel.setAttribute('aria-label','Parameter coverage');
+ for(const [id,label] of [['','All conflicts'],['all repeated','At least one full override'],['some repeated','At least one partial override'],['none repeated','At least one unchanged set']])sel.add(new Option(label,id));
+ control.append(input,sel);b.append(control,out);
+ function refresh(){
+  out.replaceChildren();
+  const list=[...m.review].filter(x=>(!sel.value||x.counts[sel.value])&&[x.key,x.name,...x.differences].join(' ').toLowerCase().includes(input.value.trim().toLowerCase())).sort((a,b)=>(b.counts.base||0)-(a.counts.base||0));
+  out.append(el('code',list.length+' of '+m.review.length+' parent IDs'));
+  for(const x of list){
+   const more=el('details'),info=el('div',null,'opt');
+   more.append(el('summary',last(x.name||x.key)+' / '+x.key.slice(6)+' · '+fmt((x.counts.base||0)+(x.counts.other||0))+' uses'),el('code',x.name||x.key));
+   for(const p of x.providers){
+    const d=el('div');d.append(el('b',p.archive+' / '+p.ordinal));
+    for(const k of x.differences)d.append(el('code',k+' · '+(p.resolved[k].join(', ')||'omitted')+' · byte '+(p.offsets[k]?.join(', ')||'—')));
+    d.append(link('Inspect fields ↗',inspector({key:x.key,group:'fields',sid:p.sid,ordinal:p.ordinal})));info.append(d)
+   }
+   more.append(info);
+   for(const [type,s] of Object.entries(x.examples)){
+    const row=el('div',null,'slot');
+    row.append(el('b',fmt(x.counts[type])+' · '+type),el('code','Example · '+s.source+' / '+s.archive+' / owner '+s.owner),el('p','Repeated · '+(s.covered.join(', ')||'none')+'   /   Remaining · '+(s.remaining.join(', ')||'none')));
+    more.append(row)
+   }
+   more.append(link('Trace direct consumers ↗',inspector({key:x.key,group:'sources'})));out.append(more)
+  }
+ }
+ input.oninput=refresh;sel.onchange=refresh;refresh();
+ drill.append(link('Inspect all 135 missing parent IDs ↗','Phase3.html#view=materials&catalog='+cat))
+}
+function visibility(){
+ const v=r.visibility,n=v.counts,w=r.world,y=r.shadows,z=w.examples.differentGlobal,s=r.worldSample;
+ start('What can be visible?','These checks compare stored component masks, mesh chunk roles and sector policies. Geometry may still be hidden by a different LOD, a streaming condition or runtime state.');
+ metrics(drill,{'Compiled and part routes':n.routes,'Named look matches':n.exact,'Direct sector mesh fields':w.counts.references,'World fields read':w.counts.recordedFields});
+ const top=cols();
+ table(top,'Component route decisions',v.states);
+ table(top,'Slots on exact look matches',{'Set mask bit':n.set,'Cleared bit':n.clear,'Unknown or omitted bit':n.unknown,'Unaligned and withheld':n.unalignedSlots,'Set with scene role¹':n.positiveSceneSlots,'Set with shadow role¹':n.positiveShadowSlots,'Set with both roles¹':n.positiveSceneAndShadow}).append(el('code','¹ Excludes explicitly disabled components. A slot can request both roles.'));
+ const b=sheet(drill,'Compare shadow conditions across the world'),sel=el('select'),ctl=el('div',null,'controls'),out=el('div');
+ b.append(el('p','Change the owner policy to compare its stored value against the presence of shadow chunks. Each mesh reference counts once. A hidden owner or a “Never” policy takes precedence in this comparison.'));
+ for(const [key,label] of Object.entries({castShadows:'Shadows',castLocalShadows:'Local shadows',castRayTracedGlobalShadows:'Ray-traced global shadows',castRayTracedLocalShadows:'Ray-traced local shadows'}))sel.add(new Option(label,key));
+ sel.id='shadow';sel.setAttribute('aria-label','Shadow policy');ctl.append(sel);b.append(ctl,out);
+ function update(){
+  out.replaceChildren();
+  const mode=sel.value;
+  for(const [state,n] of Object.entries(y.modes[mode]).sort((a,b)=>b[1]-a[1])){
+   const row=el('div',null,'measure'),ex=y.examples[mode][state];
+   row.append(link(state+' · source ↗',source(ex)),el('b',fmt(n)));out.append(row)
+  }
+ }
+ sel.onchange=update;update();
+ const p=cols();
+ const ex=sheet(p,'A real disagreement');
+ ex.append(el('p',last(s.mesh)+' has a different global setting for ray-traced shadows. The same owner supplies both values.'),el('code',s.sourceName+' / object '+z.chunk));
+ for(const [name,kind,value,at] of z.fields)ex.append(el('code',name+' · '+value+' / byte '+at));
+ ex.append(link('Open the exact owner ↗',inspector(s.query),'worldLink'));
+ table(p,'Local shadows / ray-traced local',y.localCombinations);
+ const q=cols();table(q,'Level-of-detail masks on set bits',v.positiveLODs);table(q,'Owners with a stored field',w.properties)
+}
+function exit(){
+ const t=r.exit,c=t.counts;
+ start('Phase 3 verification','Four checks from the development roadmap, run against the two stock builds and the preserved reference archives. The changed-texture control evaluates stored scene paths only.');
+ const e=cols();
+ const a=sheet(e,'01 / Separate repeated names');
+ for(const row of t.components)a.append(el('p',row.variant+' → '+row.component),el('code','ID '+row.id+' · compiled object '+row.object+' · '+last(row.meshName)));
+ a.append(link('Inspect all three components ↗',inspector({group:'components',key:t.components[0].appearance})));
+ const b=sheet(e,'02 / Select a named variant');
+ b.append(el('p','The same template resolves three exact choices to distinct appearance definitions. A missing name returns no choice.'));
+ for(const row of t.components)b.append(el('code','Choice '+row.index+' → object '+row.definition+' · '+row.name));
+ b.append(link('Open the second choice ↗',inspector({group:'choices',key:t.components[1].template,name:t.components[1].name})));
+ const g=table(e,'03 / Decode the reference pilot',{'Physical field locations':data.pilot.physicalLocations,'Projected aliases':data.pilot.projectedAliases,'Total bindings':data.pilot.bindings,'Unresolved historical uses':data.pilot.unresolvedUses});
+ g.append(el('p','Re-read from the archived probes and compared with the stored location fingerprint. The original unresolved uses are preserved.'));
+ const l=sheet(e,'04 / Follow a changed texture');
+ l.append(el('p','Independent forward enumeration of '+fmt(c.forwardRoutesScanned)+' compiled routes agrees with the reverse index on all '+fmt(c.forwardSlots)+' applicable slot occurrences.'),el('code',t.textureName),el('p',fmt(c.applicable)+' paths span '+fmt(c.exposedNames)+' different exposed names. Each caller and archive occurrence retains its own identity.'));
+ const actions=el('div',null,'actions');drill.append(actions);
+ const descriptions={applicable:'Exact named and exposed path with a set scene bit',possible:'Missing or competing evidence',indirect:'Secondary material path or field without a matching component',excluded:'Blocked on this path by a closer value, mask, role or disable'};
+ for(const [group,s] of Object.entries(descriptions)){
+  const button=link(fmt(c[group])+' '+group+' ↗',inspector({group,key:t.texture}),'route');button.title=s;actions.append(button)
+ }
+ const sheet2=sheet(drill,'Every applicable variant path'),input=el('input'),out=el('div');
+ input.placeholder='Filter by exposed name, mesh or template ID';input.id='variant';input.setAttribute('aria-label',input.placeholder);
+ sheet2.append(el('p','Each row lists a template, component, look and matching slots. The four links above open the local inspector. Full texture evidence includes every classification offline.'),link('Full texture evidence · JSON ↗','changed-texture.json'),input,out);
+ function filter(){
+  out.replaceChildren();
+  const term=input.value.toLowerCase().trim();
+  for(const [index,x] of r.applicable.entries()){
+   if(![x.label,x.caller.key,x.meshName,x.component].join(' ').toLowerCase().includes(term))continue;
+   const d=el('details');
+   d.append(el('summary',x.label+' · '+last(x.meshName)+' / '+x.lookName),el('code',x.caller.key+' / choice '+x.caller.index+' → '+x.variant+' / '+x.component+' → slots '+x.slots.map(t=>t.seq).join(', ')),link('Inspect path ↗',inspector({key:t.texture,group:'applicable',offset:30*Math.floor(index/30),focus:index%30})),el('pre',JSON.stringify(x,null,2)));out.append(d)
+  }
+  out.prepend(el('code',out.children.length+' paths'))
+ }
+ input.oninput=filter;filter();
+ const bottom=cols();for(const [group,s] of Object.entries(descriptions))table(bottom,group,t.reasons[group]).append(el('p',s))
+}
+
+function render(){
+ const args=new URLSearchParams(location.hash.slice(1));
+ cat=args.get('catalog')==='stock25'?'stock25':'stock251';view=args.get('view')||'';r=data.catalogs[cat];$('build').value=cat;
+ $('cards').replaceChildren();drill.replaceChildren();
+ $('evidence').href=nav('exit');
+ $('coverage').textContent=fmt(data.structures.find(x=>x.catalog===cat).physicalEntries)+' archive entries · 122 root classes · base game and Phantom Liberty';
+ if(view==='exit')exit();else if(view==='visibility')visibility();else if(view==='materials')materials();else overview();
+ $('stamp').textContent='Build '+(cat==='stock25'?'2.5':'2.51')+' / '+r.snapshot.slice(0,16)+' · 57 archives';
+ scrollTo(0,0)
+}
+$('build').onchange=()=>{cat=$('build').value;location.hash=nav(view)};
+$('download').onclick=()=>{
+ const {catalogs,...common}=data;
+ const url=URL.createObjectURL(new Blob([JSON.stringify({...common,catalog:cat,...r},null,2)],{type:'application/json'}));
+ const a=link('Save',url);a.download='EDGEdb-selection-'+cat+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+};
+addEventListener('hashchange',render);render()
+</script></body></html>

@@ -1,0 +1,16 @@
+{
+  "folders": [
+    { "name": "EDGEcore", "path": "." }
+  ],
+  "settings": {
+    "search.exclude": {
+      "**/.local/**": true,
+      "**/artifacts/**": true,
+      "ROADMAP.html": true
+    },
+    "files.watcherExclude": {
+      "**/.local/**": true,
+      "**/artifacts/**": true
+    }
+  }
+}

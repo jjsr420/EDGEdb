@@ -1,0 +1,25 @@
+/* EDGEdb documentation pages — shared chrome sits in site.css + app.css; this file adds
+   only what the docs need: the page tabs strip, code blocks, tables and prose rhythm. */
+.docs-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0 8px; }
+.docs-tabs a { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 6px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); text-decoration: none; }
+.docs-tabs a:hover { color: var(--cyan); border-color: var(--cyan); }
+.docs-tabs a[aria-current="page"] { color: #08090d; background: var(--yellow); border-color: var(--yellow); font-weight: 700; }
+.doc-lead { max-width: 72ch; color: var(--fg); font-size: 18px; margin: 0 0 8px; }
+section { margin-top: 38px; }
+section h2 { margin-bottom: 12px; }
+section h3 { margin-top: 24px; }
+section p, section ul, section ol { max-width: 76ch; }
+section li { margin-bottom: 5px; }
+pre { background: #0b0d13; border: 1px solid var(--line); border-left: 3px solid var(--cyan); padding: 13px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55; color: #cfd6e6; max-width: 100%; margin: 10px 0 16px; }
+pre b { color: var(--yellow); font-weight: 500; }
+pre i { color: var(--dim); font-style: normal; }
+table.data { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); font-size: 15px; margin: 12px 0 18px; }
+table.data th, table.data td { text-align: left; padding: 8px 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.data th { font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--yellow); background: var(--panel-2); white-space: nowrap; }
+table.data td code { white-space: nowrap; }
+.note { background: var(--panel); border: 1px solid rgba(25,243,255,.35); padding: 14px 18px; margin: 14px 0 18px; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.note p { margin: 0; }
+.pagefoot { display: flex; justify-content: space-between; gap: 12px; margin: 44px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.pagefoot a { color: var(--cyan); text-decoration: none; }
+/* Docs-only: mark the current section in the database sub-bar (bridge layout lives in app.css). */
+.bar2 nav a[aria-current="page"] { color: var(--cyan); }

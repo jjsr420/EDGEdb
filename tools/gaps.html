@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>EDGEdb · Unresolved references</title>
+<style>
+/*EDGE_HUD*/
+header,main{max-width:1160px;margin:auto;padding:0 clamp(16px,5vw,58px)}
+main{padding-bottom:45px}
+main>p{font-size:16px;margin:13px 0;color:var(--label);max-width:92ch}
+.hud-top .status{margin-left:14px}
+.hud-top nav{margin:0;gap:10px 20px}
+.hud-top a{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.07em}
+#counts{margin-top:20px;color:var(--yellow);font:500 14px/1.6 var(--mono)}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;border-block:1px solid var(--line);padding:20px 0}
+label,small{font:500 11px/1.5 var(--mono);color:var(--cyan);letter-spacing:.1em;text-transform:uppercase}
+input,select{border-radius:0;display:block;margin-top:7px;width:100%;height:42px;padding:7px 10px;font:500 17px var(--body);background:var(--panel)}
+nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 16px;flex-wrap:wrap}
+article{background:var(--panel);margin:12px 0;padding:18px 22px;border:1px solid var(--line);clip-path:var(--cut);overflow-wrap:anywhere}
+article:has(details[open]){border-left:3px solid var(--yellow);background:var(--panel-2)}
+article:hover{border-color:var(--edge)}
+h2{margin:5px 0;font-size:22px}h3{font-size:16px;color:var(--cyan)}
+code{display:block;color:var(--label);font-size:13px;margin:6px 0}
+summary{font-weight:600}details{margin-top:10px}
+.source{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.source small{display:block;color:var(--dim)}
+#result{font:500 13px var(--mono);color:var(--label)}
+article p{margin:8px 0;font-weight:600;color:var(--yellow)}
+details button{margin-top:18px}
+@media(max-width:870px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hud-top .status{display:none}article{padding:14px}nav{gap:6px}.hud-action{padding:8px}#result{font-size:11px}}
+@media(max-width:460px){.tools{grid-template-columns:minmax(0,1fr);gap:10px}h2{font-size:18px}.hud-hero h1{font-size:27px}}
+@media print{.tools,nav button,main>p,.hud-top a{display:none}article{break-inside:avoid}}
+</style>
+<header>
+<div class="hud-top"><div><span class="edge-brand"><b>EDGE</b>core</span><span class="status"><i class="edge-dot"></i>Offline index</span></div>
+<nav><a href="../REPORT.html">← File report</a><a href="Classifications.html">2.51 classifications ↗</a></nav></div>
+<div class="hud-hero"><div class="hud-label">// Cyberpunk 2077 &nbsp; / &nbsp; Versions 2.5 and 2.51</div>
+<h1>Which references have <span>no matching file?</span></h1>
+<p>Each entry names a file listed inside a game resource. Its exact path ID was absent from that version’s base game and expansion archives. Whether the game needs the file during play remains unknown.</p>
+<div id="counts"></div></div></header>
+<main>
+<div class="tools">
+<label>Search files<input id="search" type="search" placeholder="Name, path or ID"></label>
+<label>Mentioned by<input id="source" type="search" placeholder="Source file or ID"></label>
+<label>File type<select id="type"><option value="">All types</option></select></label>
+<label>Compared versions<select id="which"><option value="">Either version</option><option value="both">In both</option><option value="a">Only in 2.5</option><option value="b">Only in 2.51</option><option value="changed">Changed counts</option></select></label>
+</div>
+<p>Open a result to see which files mention it. Counts include every source, even when filtered. For a missing 2.51 ID, open its classification to check what requests it and what evidence exists for alternatives.</p>
+<nav><button class="hud-action" id="prev">Previous</button><strong id="result" role="status"></strong><button class="hud-action" id="next">Next</button></nav>
+<div id="rows"></div><details><summary>Which scans are included?</summary><div id="scans"></div></details>
+</main>
+<script>
+'use strict';
+const data=/*RESULTS*/;
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+function add(parent,tag,text){const node=document.createElement(tag);node.textContent=text;parent.append(node);return node}
+el('counts').textContent=fmt(data.totals.both)+' in both lists · '+fmt(data.totals.only25)+' only in 2.5 · '+fmt(data.totals.only251)+' only in 2.51';
+data.totals.snapshots.forEach((s,i)=>add(el('scans'),'code',(i?'2.51':'2.5')+' · '+s));
+for(const type of [...new Set(data.rows.map(r=>r[2]))].sort()) el('type').add(new Option(type,type));
+let start=0, matches=[];
+const filters={q:'search',source:'source',type:'type',which:'which'};
+function saveQuery(){
+  const p=new URLSearchParams();
+  for(const [name,id] of Object.entries(filters))if(el(id).value)p.set(name,el(id).value);
+  if(start)p.set('page',1+start/25);
+  const fragment=p.toString();
+  if(fragment!==location.hash.slice(1))history.replaceState(null,'',fragment?'#'+fragment:location.href.split('#')[0]);
+}
+const sourceText=data.sources.map(row=>row.join(' ').toLowerCase());
+let selected=null;
+function sources(parent,version,refs){
+  const group=add(parent,'div','');
+  const list=refs.filter(([index])=>!selected||selected.has(index));
+  add(group,'h3',version+' · '+fmt(list.length)+(selected?' matching':'')+(list.length===1?' source':' sources'));
+  const more=add(group,'button','Show more sources');
+  more.className='hud-action';
+  let offset=0;
+  function fill(){
+    const until=Math.min(offset+20,list.length);
+    for(;offset<until;offset++){
+      const [index,n]=list[offset], [key,title,path]=data.sources[index];
+      const item=add(group,'div','');
+      item.className='source';
+      add(item,'strong',title);
+      add(item,'small',fmt(n)+(n===1?' mention':' mentions'));
+      if(path)add(item,'code',path);
+      add(item,'code',key);
+    }
+    more.hidden=offset>=list.length;
+    group.append(more);
+  }
+  more.onclick=fill;
+  fill();
+}
+function show(){
+  saveQuery();
+  const target=el('rows');target.replaceChildren();
+  const end=Math.min(matches.length,start+25);
+  el('prev').disabled=!start;el('next').disabled=end===matches.length;
+  el('result').textContent=end?fmt(start+1)+'–'+fmt(end)+' of '+fmt(matches.length):'No matches';
+  for(const [key,title,kind,path,a,b] of matches.slice(start,end)){
+    const row=add(target,'article','');
+    add(row,'small',kind);add(row,'h2',title);
+    add(row,'code',path);
+    const summary=values=>values?fmt(values[0])+(values[0]===1?' source':' sources')+' · '+fmt(values[1])+(values[1]===1?' mention':' mentions'):'No unmatched reference';
+    if(a&&b&&a[0]===b[0]&&a[1]===b[1]) add(row,'p','Both versions · '+summary(a)+' in each');
+    else {add(row,'p','2.5 · '+summary(a));add(row,'p','2.51 · '+summary(b));}
+    if(b){
+      const link=add(row,'a','View 2.51 classification ↗');
+      link.href='Classifications.html#q='+encodeURIComponent(key);
+      link.setAttribute('aria-label','View 2.51 classification for '+(path||key));
+    }
+    const d=add(row,'details','');add(d,'summary','File ID and referring files');add(d,'code',key);
+    d.ontoggle=()=>{
+      if(!d.open)return;
+      d.ontoggle=null;
+      if(a&&b&&JSON.stringify(a[2])===JSON.stringify(b[2])) sources(d,'Both versions',a[2]);
+      else {if(a)sources(d,'2.5',a[2]);if(b)sources(d,'2.51',b[2])}
+    };
+  }
+}
+function filter(page=1){
+  const terms=el('search').value.toLowerCase().trim().split(/\s+/);
+  const query=el('source').value.toLowerCase().trim();
+  const words=query.split(/\s+/);
+  selected=query?new Set(sourceText.flatMap((text,i)=>words.every(w=>text.includes(w))?[i]:[])):null;
+  const type=el('type').value, v=el('which').value;
+  matches=data.rows.filter(([id,title,kind,path,a,b])=>{
+    if(type&&type!==kind)return false;
+    if(selected&&![a,b].some(r=>r&&r[2].some(([index])=>selected.has(index))))return false;
+    if(v==='a'&&b||v==='b'&&a||v==='both'&&!(a&&b)||v==='changed'&&!(a&&b&&(a[0]!==b[0]||a[1]!==b[1])))return false;
+    const text=(title+' '+id+' '+path).toLowerCase();
+    return terms.every(word=>text.includes(word));
+  });
+  start=Number.isSafeInteger(page)&&page>0&&page<=Math.ceil(matches.length/25)?(page-1)*25:0;
+  show();
+}
+el('source').oninput=el('search').oninput=el('type').onchange=el('which').onchange=()=>filter();
+el('prev').onclick=()=>{start-=25;show()};el('next').onclick=()=>{start+=25;show()};
+function readQuery(){
+  const p=new URLSearchParams(location.hash.slice(1));
+  for(const [name,id] of Object.entries(filters)){
+    const control=el(id);
+    control.value=p.get(name)||'';
+    if(control.selectedIndex<0)control.value='';
+  }
+  filter(Number(p.get('page')));
+}
+window.addEventListener('hashchange',readQuery);
+readQuery();
+</script></html>
