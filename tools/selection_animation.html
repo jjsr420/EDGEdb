@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>EDGEdb | Animation priority</title>
+<style>/*HUD*/
+body{max-width:1510px;margin:auto;padding:0 3vw 40px;overflow-wrap:anywhere}
+header,nav,.bar,.links,.stats{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.stats{gap:2px;margin:0 0 22px}
+.stats div{flex:1;min-width:140px;background:var(--panel);clip-path:var(--notch);padding:10px 17px;color:var(--label)}
+.stats b{display:block;font:700 24px var(--display);color:var(--yellow)}
+header a{margin-right:auto}
+button,select,input{padding:7px 14px;background:var(--panel);color:var(--fg);border:1px solid var(--edge)}
+button:hover:enabled,button:focus-visible{color:var(--cyan);border-color:var(--cyan)}
+button:disabled{color:var(--dim)}
+button[aria-pressed=true]{color:var(--yellow);border-color:var(--yellow);background:var(--warn-bg)}
+input{flex:1;min-width:160px}
+.bar{margin:12px 0}
+main{display:grid;grid-template-columns:minmax(255px,32%) 1fr;gap:16px;align-items:start}
+aside,article{min-width:0}
+article{background:var(--panel);padding:clamp(14px,2vw,30px);border-top:2px solid var(--cyan)}
+h2{margin:6px 0 10px;text-transform:none}
+h3{margin:23px 0 8px;padding-top:10px;border-top:1px solid var(--edge);font-size:18px;color:var(--yellow)}
+p{margin:5px 0 8px}
+code,small,.links a{font:500 13px/1.65 var(--mono)}
+#list button{display:block;width:100%;text-align:left;margin:0 0 5px;padding:10px 12px}
+small{color:var(--label);display:block}
+#list small{font-size:11px}
+#list b{line-height:1.12;display:block;margin-bottom:4px}
+.links a{background:var(--accent-bg);padding:5px 10px}
+.line{border-left:2px solid var(--edge);padding:4px 10px;margin:8px 0;background:var(--panel-2)}
+#total{margin-right:auto}
+summary{margin:8px 0}
+#tip{color:var(--label)}
+@media(max-width:810px){main{grid-template-columns:1fr}#list{max-height:245px;overflow:auto}.bar input{flex-basis:100%}.stats div{min-width:44%;padding:9px}select{max-width:100%}}
+#detail .go{margin:4px 0;color:var(--cyan);font:500 13px var(--mono);max-width:100%;text-align:left;padding:7px 10px}
+#detail .mark{color:var(--yellow)}.tag{font:500 13px var(--mono);color:var(--cyan)}
+#detail .line a{font:500 13px var(--mono)}details .line{background:var(--sidebar)}
+select{max-width:100%}
+</style>
+<header class=hud-top><span class=edge-brand><b>EDGE</b>core</span><a href="Selection.html">← Selection</a>
+<span class=status><i class=edge-dot></i> Offline evidence</span><select id=build aria-label="Stock game build"><option value=stock251>Stock 2.51</option><option value=stock25>Stock 2.5</option></select></header>
+<section class=hud-hero><div class=hud-label>Phase 03 / Animation</div><h1>Animation <span>priority</span></h1>
+<p>Identify sets that contain the same motion on the same rig. Check the priorities and conditions stored together on a character or in a workspot.</p></section>
+<section class=stats id=stats></section>
+<nav id=tabs aria-label="Browse evidence"></nav>
+<div class=bar>
+<input type=search id=q placeholder="Search motion, set, rig, variable or depot ID" aria-label="Search evidence">
+<select id=scope aria-label="Filter evidence"></select>
+<button id=save class=hud-action>Export matches ↓ JSON</button></div>
+<p id=tip></p>
+<main><aside><div class=bar><small id=total aria-live=polite></small><button id=prev aria-label="Previous page">←</button><button id=next aria-label="Next page">→</button></div><div id=list></div></aside>
+<article id=detail></article></main>
+<p>Source links use the local EDGEdb explorer on port 8765. The reader and JSON exports work offline. A stored assignment cannot confirm playback.</p>
+<script type=application/json id=data>/*DATA*/</script>
+<script>
+'use strict'
+
+const $=id=>document.getElementById(id),db=JSON.parse($('data').textContent),hash=new URLSearchParams(location.hash.slice(1))
+const fmt=n=>n.toLocaleString('en-US'), e=x=>String(x??'omitted').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const file=x=>x?.split('\\').pop(),sum=o=>Object.values(o).reduce((a,b)=>a+b,0)
+
+const modes={
+ oda:['Oda jumps','Three entity assignments provide an independent check on the 155 jump positions.'],
+ names:['Motions','A group contains every set with this exact animation name and source rig.'],
+ sets:['Animation sets','All decoded set IDs, including empty sets and every physical copy.'],
+ tests:['Priority tests','Compare package and workspot priorities for the same set, channel, ordered variables and matching rig.'],
+ order:['Reversed rankings','Each pair shares a motion name and rig. The higher stored number switches between assignments with the same variable fields. Repeated slots can even reverse the ranking within one list.'],
+ lists:['Set lists','Each list belongs to one component or workspot group. Identical sequences share one example and a physical copy count.'],
+ rigs:['Rig differences','Compare bone names and direct parents when a list and its assigned animation set specify different rigs.'],
+ vars:['Variables','These variables appear on assignments with matching host and set rig IDs. Open a graph link to inspect a stored test.']
+}
+let tab=Object.hasOwn(modes,hash.get('tab'))?hash.get('tab'):'oda',d,active,rows,index=0,motions,bySet
+const headline=s=>'<h2>'+e(s)+'</h2>', meta=s=>'<small>'+e(s)+'</small>', card=s=>'<div class=line>'+s+'</div>'
+const section=(s,body)=>body?'<h3>'+e(s)+'</h3>'+body:''
+const src=(name,obj)=>{
+ const p={catalog:$('build').value,key:obj.key,sid:obj.sid,ordinal:obj.ordinal,structure:1,structureSnapshot:d.snapshot,chunk:obj.chunk}
+ if(obj.component!=null){
+  Object.assign(p,{structureView:'structureFile',packageBuffer:obj.buffer})
+  if(obj.offset!=null)p.packageOffset=obj.offset;else p.packageObject=obj.component
+ }else if(obj.offset!=null)p.byteOffset=obj.offset
+ return '<a target=_blank rel=noreferrer href="http://127.0.0.1:8765/#'+e(new URLSearchParams(p))+'">'+e(name)+' ↗</a>'
+}
+const go=(label,target,q,idx=0)=>'<button class=go data-target="'+target+'" data-q="'+e(q)+'" data-at="'+idx+'">'+e(label)+' →</button>'
+const setName=k=>d.sets[k]?.name||d.unknown[k]||k||'No imported set'
+const setLink=k=>d.sets[k]?go(file(setName(k)),'sets',k):e(setName(k))
+const listLink=id=>go('List '+id+' · '+d.profiles[id].source,'lists','',id)
+const vars=v=>v==null?'variables omitted':v.length?v.join(' + '):'empty variable list'
+const motionKey=(rig,n)=>rig+'|'+n
+function boot(){
+ d=db.catalogs[$('build').value]
+ motions=new Map();bySet=new Map()
+ for(const s of Object.values(d.sets)){
+  for(const [n] of db.shapes[s.providers[0].sha][0]){
+   const key=motionKey(s.rig,n)
+   if(!motions.has(key))motions.set(key,{name:n,rig:s.rig,keys:[],lists:[]})
+   const row=motions.get(key)
+   if(row.keys.at(-1)!==s.key)row.keys.push(s.key)
+  }
+ }
+ for(const [r,n,p] of d.choices)motions.get(motionKey(r,n)).lists=p
+ for(const v of d.profiles)for(const [slot,key] of v.rows){
+  if(!bySet.has(key))bySet.set(key,[])
+  if(bySet.get(key).at(-1)!==v.profile)bySet.get(key).push(v.profile)
+ }
+ const c=d.counts
+ $('stats').innerHTML=[[c.animationEntries,'Animation entries'],[c.competingGroups,'Groups with rivals'],[c.groupsInSameList,'Together on one list'],[c.orderingReversals,'Reversed rankings']].map(([v,t])=>'<div><b>'+fmt(v)+'</b>'+t+'</div>').join('')
+}
+function filters(){
+ const t={names:[['all','Every motion'],['rivals','Two or more sets'],['together','Rivals on one list'],['separate','Rivals only across lists']],
+ sets:[['all','Every set'],['empty','Empty'],['rig','Unresolved rig'],['multiple','Multiple providers']],
+ tests:[['all','Every comparison'],['disjoint','No common priority'],['overlap','Partial overlap'],['same','Identical priorities']],
+ lists:[['all','Every list'],['package','Entity or appearance'],['workspot','Workspot'],['cinematics','Cinematics'],['missing','Missing provider'],['mismatch','Different rig']],
+ rigs:[['all','Every difference'],['ordered','Same ordered tree'],['allEdges','All set edges found'],['different','Different parent links'],['unknown','Incomplete evidence']],
+ vars:[['all','All assignment variables'],['tested','Explicit transition checks']]}[tab]
+ $('scope').hidden=!t
+ $('scope').innerHTML=(t||[['all','All']]).map(([v,text])=>'<option value="'+v+'">'+text+'</option>').join('')
+}
+function label(r){
+ if(tab==='rigs')return [file(d.rigs[r.host]||r.host)+' / '+file(d.rigs[r.source]||r.source||'Unknown'),fmt(r.assignments)+' assignments • '+r.state]
+ if(tab==='names')return [r.name,file(d.rigs[r.rig]||r.rig)+' • '+r.keys.length+' sets']
+ if(tab==='sets')return [file(setName(r.key)),r.entries+' entries • '+r.providers.length+' providers']
+ if(tab==='oda')return [file(r.origin.name),r.entries.length+' relevant assignment'+(r.entries.length===1?'':'s')]
+ if(tab==='tests')return [file(setName(r.key)),r.result+' • '+vars(r.variables)]
+ if(tab==='lists')return ['#'+r.profile+' '+file(r.example.name||r.example.key),r.source+' • '+r.channel+' • '+fmt(r.copies)+' copies']
+ if(tab==='order')return [file(setName(r.sets[0]))+' / '+file(setName(r.sets[1])),r.channel+' • '+vars(r.variables)]
+ return [r.name,r.lists.length+' lists • '+r.tests.length+' checks']
+}
+function filter(r,v){
+ if(v==='all')return true
+ if(tab==='rigs')return r.state===v
+ if(tab==='names')return r.keys.length>1&&(v==='rivals'||(v==='together')===!!r.lists.length)
+ if(tab==='sets')return v==='empty'?!r.entries:v==='rig'?r.rig&&!r.rigResolved:r.providers.length>1
+ if(tab==='lists')return r.source===v||r.channel===v||(v==='missing'&&r.rows.some(x=>x[1]&&!d.sets[x[1]]))||(v==='mismatch'&&r.rig&&r.rows.some(x=>d.sets[x[1]]&&d.sets[x[1]].rig!==r.rig))
+ if(tab==='vars')return r.tests.length>0
+ return r.result===v
+}
+function search(r,q){
+ const matches=t=>t&&t.toLowerCase().includes(q)
+ const set=k=>matches(setName(k))||matches(k)
+ if(tab==='rigs')return [d.rigs[r.host],d.rigs[r.source],r.host,r.source].some(matches)
+ if(tab==='names')return matches(r.name)||matches(r.rig)||matches(d.rigs[r.rig])||r.keys.some(set)
+ if(tab==='sets')return set(r.key)||matches(r.rig)||matches(d.rigs[r.rig])||db.shapes[r.providers[0].sha][0].some(x=>matches(x[0]))
+ if(tab==='vars')return matches(r.name)
+ if(tab==='lists')return matches(r.example.name)||matches(r.example.componentName)||matches(r.example.key)||matches(d.rigs[r.rig])||r.rows.some(x=>set(x[1])||x[3]?.some(matches))
+ return set(r.key)||r.sets?.some(set)||r.entries?.some(x=>set(x[1]))||matches(JSON.stringify(r))
+}
+function motion(r){
+ return headline(r.name)+meta(d.rigs[r.rig]||r.rig)+section('Sources',r.keys.map(k=>{
+  const s=d.sets[k]
+  return card(setLink(k)+meta(s.name||k)+s.providers.map(v=>db.shapes[v.sha][0].filter(x=>x[0]===r.name).map(x=>src('Animation #'+x[1],{...v,key:k,chunk:x[1]})).join(' ')).join(' '))
+ }).join(''))+section('Lists containing rivals',r.lists.length?r.lists.map(listLink).join(' '):'No pair of distinct alternatives was found together on a list with this exact rig.')
+}
+function assignment(r,v,source=r.example){
+ const i=r.rows.findIndex(x=>x[0]===v[0]),offset=(source.offsets||r.example.offsets)[i][0],s=d.sets[v[1]]
+ const state=!s?'no decoded set':!r.rig?'host rig unknown':s.rig===r.rig?'matching rig':'different rig ID'
+ return card('<b class=mark>'+(v[2]==null?'Priority omitted':'Priority '+v[2])+'</b> • '+e(vars(v[3]))+'<br>'+setLink(v[1])+meta('Slot '+v[0]+' • '+state)+
+ (offset==null?'':src('Stored assignment',{...source,offset})))
+}
+function profile(r){
+ const origin=r.example
+ return '<span class=tag>List '+r.profile+' / '+r.channel+'</span>'+headline(file(origin.name||origin.key))+meta(origin.name||origin.key)+
+ meta(origin.componentName||'Workspot group '+origin.group)+meta('Rig • '+(d.rigs[r.rig]||r.rig||'unknown'))+
+ '<p>'+fmt(r.copies)+' physical lists share this sequence and host rig ID. Source links show one example.</p>'+
+ section('Stored order',r.rows.map(v=>assignment(r,v)).join(''))
+}
+function detail(r){
+ if(tab==='rigs')return headline(fmt(r.assignments)+' assignments')+section('Host rig',meta(d.rigs[r.host]||r.host)+r.hostBones+' bones')+section('Animation set rig',meta(d.rigs[r.source]||r.source||'Unknown')+r.sourceBones+' bones')+section('Structural evidence',({ordered:'The bone and parent sequences match in order.',allEdges:'The host contains all source bone and parent pairs.',unknown:'A unique tree could not be established for both rigs.',different:'The host lacks one or more source bone and parent pairs.',repeatedName:'Repeated bone names make assignment ambiguous.'})[r.state]+' '+r.commonEdges+' distinct bone and parent pairs are shared. Retargeting and playback remain unverified.')
+ if(tab==='names')return motion(r)
+ if(tab==='lists')return profile(r)
+ if(tab==='sets'){
+  const sets=bySet.get(r.key)||[]
+  return headline(file(setName(r.key)))+meta(setName(r.key))+meta(r.key)+meta(d.rigs[r.rig]||r.rig||'No rig assignment')+
+  section('Source copies',r.providers.map(v=>card(src('Source '+v.sid+' / '+v.ordinal,{...v,key:r.key,chunk:0,offset:v.rigOffset})+meta(v.sha))).join(''))+
+  section('Animations',r.entries?db.shapes[r.providers[0].sha][0].map(x=>go(x[0],'names',x[0],0)).join(' '):'No linked entries.')+
+  section('Authored lists',sets.map(listLink).join(' '))
+ }
+ if(tab==='oda'){
+  const list=d.profiles[r.profile],o=d.oda
+  return '<span class=tag>Independent source check</span>'+headline(file(r.origin.name))+meta(r.origin.name)+
+   '<p>The five authored jump definitions name the mantis set. It contains none of the nine gate names. Two exploration sets on the same rig contain all nine.</p>'+
+   section('Entity assignments',meta('Control binding • '+r.origin.bindName+' → component '+r.origin.rigComponent)+r.entries.map(v=>assignment(list,v)).join('')+listLink(r.profile))+
+   section('Compiled placements','<p>All '+d.counts.odaPositions+' jump positions use the relaxed set for these compiled clips. That set has a lower stored priority than the SMG set in the main and photo entities. Wrapper state during gameplay is unknown.</p><a href="AnimationSemantics.html#catalog='+$('build').value+'&amp;tab=nav">Inspect the 155 positions →</a>')+
+   section('Gate names',Object.keys(o.alternatives).map(n=>go(n,'names',n)).join(' '))
+ }
+ if(tab==='tests')return headline(file(setName(r.key)))+meta(r.channel+' • '+vars(r.variables))+setLink(r.key)+
+  ['package','workspot'].map(k=>section(k+' priorities',r[k].map((n,i)=>card('Priority '+n+' '+listLink(r.evidence[k][i]))).join(''))).join('')+
+  '<p>Each number is explicitly stored. A different workspot priority can belong to another situation.</p>'
+ if(tab==='order'){
+  const witnesses={}
+  for(const [id,a,b,winner] of r.witnesses)witnesses[winner]??=[id,a,b]
+  return headline('The higher value changes sets')+meta(r.channel+' • '+vars(r.variables))+
+   Object.values(witnesses).map(([id,a,b])=>section('List '+id,listLink(id)+d.profiles[id].rows.filter(v=>v[0]===a||v[0]===b).map(v=>assignment(d.profiles[id],v)).join(''))).join('')
+ }
+ return headline(r.name)+section('Transition checks',r.tests.map(v=>card(src('checkIfWrapperIsSet = '+(v.checkIfWrapperIsSet??'omitted'),v)+meta(v.name))).join('')||'No explicit wrapper transition test in the inspected graphs.')+
+ section('Assignment lists',r.lists.map(listLink).join(' '))
+}
+
+
+function draw(){
+ const start=Math.floor(index/10)*10
+ $('total').textContent=rows.length?(start+1)+'–'+Math.min(start+10,rows.length)+' of '+fmt(rows.length):'No matches'
+ $('prev').disabled=!start;$('next').disabled=start+10>=rows.length;$('save').disabled=!rows.length
+ $('list').innerHTML=rows.slice(start,start+10).map((r,i)=>{
+  const [name,desc]=label(r)
+  return '<button data-index="'+(start+i)+'" aria-pressed="'+(index===start+i)+'"><b>'+e(name)+'</b>'+meta(desc)+'</button>'
+ }).join('')
+ $('detail').innerHTML=rows.length?detail(rows[index]):'No results. Try another search or filter.'
+ history.replaceState(null,'','#'+new URLSearchParams({catalog:$('build').value,tab,q:$('q').value,scope:$('scope').value,index}))
+}
+function refresh(wanted=0){
+ $('tabs').innerHTML=Object.entries(modes).map(([id,v])=>'<button aria-pressed="'+(tab===id)+'" data-tab="'+id+'">'+v[0]+'</button>').join('')
+ $('tip').textContent=modes[tab][1]
+ const q=$('q').value.trim().toLowerCase(),f=$('scope').value
+ const source=tab==='rigs'?d.rigComparisons:tab==='oda'?d.oda.actors:tab==='names'?Array.from(motions.values()):tab==='sets'?Object.values(d.sets):tab==='tests'?d.comparisons:
+ tab==='order'?d.reversals:tab==='lists'?d.profiles:Object.entries(d.variables).map(([name,lists])=>({name,lists,tests:(d.checks[name]||[]).filter(v=>v.role==='transition')}))
+ rows=source.filter(r=>filter(r,f)&&(!q||search(r,q)))
+ index=Number.isSafeInteger(wanted)&&wanted>=0&&wanted<rows.length?wanted:0
+ if(q&&tab==='sets'&&d.sets[q])index=rows.findIndex(r=>r.key===q)
+ if(index<0)index=0
+ draw()
+}
+function openTab(name,q='',n=0,scope='all'){
+ tab=name;filters();$('q').value=q
+ if([...$('scope').options].some(x=>x.value===scope))$('scope').value=scope
+ refresh(n)
+}
+$('build').value=hash.get('catalog')==='stock25'?'stock25':'stock251'
+$('build').onchange=()=>{boot();refresh()}
+$('scope').onchange=$('q').oninput=()=>refresh()
+$('tabs').onclick=evt=>{if(evt.target.dataset.tab)openTab(evt.target.dataset.tab)}
+$('detail').onclick=evt=>{
+ const link=evt.target.dataset
+ if(!link.target)return
+ const rig=tab==='oda'?d.oda.rig:tab==='sets'?rows[index].rig:null
+ openTab(link.target,link.q,+link.at)
+ if(link.target==='names'&&rig){
+  const i=rows.findIndex(r=>r.rig===rig&&r.name===link.q)
+  if(i>=0){index=i;draw()}
+ }
+ $('detail').scrollIntoView({block:'start'})
+}
+$('list').onclick=evt=>{const button=evt.target.closest('button');if(button){index=+button.dataset.index;draw();if(innerWidth<810)$('detail').scrollIntoView()}}
+$('prev').onclick=()=>{index=(Math.floor(index/10)-1)*10;draw();$('list').scrollTop=0}
+$('next').onclick=()=>{index=(Math.floor(index/10)+1)*10;draw();$('list').scrollTop=0}
+$('save').onclick=()=>{
+ const payload={generation:db.generation,version:db.version,snapshot:d.snapshot,catalog:$('build').value,tab,query:$('q').value,scope:$('scope').value,rows}
+ if(tab==='sets')payload.shapes=Object.fromEntries(rows.flatMap(r=>r.providers.map(p=>[p.sha,db.shapes[p.sha]])))
+ if(tab==='oda')payload.context=d.oda
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+ a.download='selection-'+payload.catalog+'-'+tab+'.json'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+boot();openTab(tab,hash.get('q')||'',Number(hash.get('index')??(tab==='oda'?1:0)),hash.get('scope')||'all')
+</script></html>

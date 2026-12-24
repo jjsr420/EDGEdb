@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Gameplay &amp; scripts · EDGEdb</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>
+/*HUD*/
+main{max-width:1480px;margin:auto;padding:0 3.7% 32px}
+header div,nav,.row,.tools,.choices,.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header div{gap:22px}.tools{margin-left:auto}.row{justify-content:space-between}
+select,input,textarea{max-width:100%;padding:8px 11px;border:1px solid var(--edge);background:var(--bg);color:var(--fg);font:500 14px var(--mono)}
+button{border:1px solid var(--edge);background:var(--panel);color:var(--cyan);padding:8px 12px;font:600 13px/1.35 var(--mono);overflow-wrap:anywhere;max-width:100%}
+button:hover:not(:disabled){color:var(--yellow);border-color:var(--yellow)}
+button.on{background:var(--yellow);color:var(--bg);border-color:var(--yellow)}button.on:hover:not(:disabled){color:var(--bg);background:var(--cyan)}
+.hero{padding:25px 0 19px}.hero h1{font-size:clamp(32px,4vw,55px);margin:0}.hero span,.gold{color:var(--yellow)}
+label,small,footer,th,.badge{font:500 12px/1.5 var(--mono);color:var(--dim);overflow-wrap:anywhere}label,th{text-transform:uppercase;letter-spacing:.06em;color:var(--label)}
+select{display:block;margin-top:4px;font-weight:600}.tools{align-items:flex-end}.tools .hud-action{height:37px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);background:var(--panel)}
+.metric{padding:14px 20px;border-left:1px solid var(--line);min-width:0}
+.metric b{display:block;font:700 29px/1.1 var(--display);color:var(--cyan);margin:4px 0}
+.metric label,.metric small{display:block}.metric small{color:var(--label)}
+nav{border-bottom:1px solid var(--edge);margin:18px 0;gap:3px}
+nav button{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--label);padding:12px 17px;font:700 16px var(--display);letter-spacing:.05em;text-transform:uppercase}
+nav button.on{color:var(--yellow);background:var(--warn-bg);border-bottom-color:var(--yellow)}
+nav button.on:hover:not(:disabled){background:var(--panel);color:var(--yellow)}
+section,article,details,.note{border:1px solid var(--line);padding:18px 21px;background:var(--panel);margin:13px 0;min-width:0}
+section{border-top:2px solid var(--yellow)}.note{border-left:3px solid var(--cyan);padding:10px 15px;color:var(--label);background:var(--accent-bg)}
+article{margin:0;background:var(--sidebar)}
+h2,h3,p{margin:0 0 9px}h2{font-size:25px}h3{font-size:19px}p{line-height:1.38;color:var(--label)}p:last-child{margin-bottom:0}
+.cyan,.node small,summary{color:var(--cyan)}.true,.ok{color:var(--green)}.false{color:var(--alert)}.unknown{color:var(--yellow)}
+.badge{border:1px solid currentColor;text-transform:uppercase;padding:3px 8px;letter-spacing:.06em;display:inline-block}
+.grid,.pair,.flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.pair{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.flow{grid-template-columns:repeat(4,1fr);gap:21px;margin:17px 0}
+.node{position:relative;padding:13px 14px;background:var(--panel-2);border-top:1px solid var(--edge);min-width:0}
+.node b{font:700 18px var(--display);display:block;margin:6px 0 3px}
+.node:not(:last-child):after{content:'›';position:absolute;right:-17px;top:30%;font:600 27px var(--display);color:var(--cyan)}
+.node span{font:500 13px/1.4 var(--mono);color:var(--label)}
+.choices{gap:6px;margin-top:13px}.choices button{padding:7px 9px;font-size:12px}
+summary{font:600 16px/1.45 var(--display);text-transform:uppercase}details[open]>summary{margin-bottom:14px}
+details:not([open]){padding:13px 18px}details details{background:var(--sidebar)}
+table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:10px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+td{font:500 13px/1.55 var(--mono)}th:first-child{width:28%}.routes th:first-child{width:16%}.routes th:nth-child(2),.routes th:nth-child(3){width:32%}
+#content,.row>*,.choices>*{min-width:0;overflow-wrap:anywhere}td small{display:block;margin-top:4px}code{font:500 13px/1.5 var(--mono);color:var(--cyan)}
+pre,textarea{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-height:390px;overflow:auto;background:var(--bg);font:500 13px/1.6 var(--mono);padding:12px;color:var(--label)}
+textarea{width:100%;resize:vertical;display:block;margin:8px 0}
+.filters{margin:12px 0}.filters select{margin:0}.filters input{min-width:105px;flex:1}
+footer{border-top:1px solid var(--line);padding:18px 0;margin-top:22px}
+.depth>.choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.depth>.choices button{height:100%}
+.versions .pair{margin:12px 0}.versions .pair article+article{border-left:2px solid var(--yellow)}
+.versions td,.versions th{overflow-wrap:anywhere}.delta{color:var(--cyan);font:500 12px var(--mono)}
+@media(min-width:1200px){.depth>.choices button{font-size:13px}}
+@media(max-width:720px){.depth>.choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.transit{display:grid;grid-template-columns:1fr minmax(120px,.8fr) 1fr;gap:12px;align-items:center;margin:18px 0}
+.transit article{border-left:2px solid var(--cyan)}.transit article.focus{border:1px solid var(--yellow);background:var(--warn-bg);text-align:center}
+.transit a{display:inline-block;margin:0 9px 5px 0;font:500 13px/1.45 var(--mono)}.transit a:hover{color:var(--yellow)}
+@media(max-width:860px){.transit{grid-template-columns:minmax(0,1fr)}}
+.marker{padding:9px 0;border-bottom:1px solid var(--line)}.marker:last-child{border:0}
+@media(max-width:990px){.metric{padding:12px}.tools{margin-left:0}.pair,.grid{grid-template-columns:1fr}nav button{padding:10px;font-size:14px}.flow{grid-template-columns:repeat(2,1fr)}.node:nth-child(2):after{display:none}}
+@media(max-width:690px){main{padding:0 14px 21px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{border-bottom:1px solid var(--line)}.metric b{font-size:22px}.metric small{font-size:11px}
+section,details,article{padding:13px}.hud-top{gap:8px}header div{gap:12px}nav{margin:10px 0}nav button{padding:8px;font-size:13px}
+td,th{padding:7px 4px;font-size:12px}thead{display:none}tr{border-bottom:1px solid var(--line);display:block;margin:8px 0}td{display:block;border:0}td:before{content:attr(data-name);display:block;color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.07em}
+.flow{grid-template-columns:1fr;gap:8px}.node:after{display:none}h2{font-size:21px}.filters>*{flex-basis:100%}}
+.checkpoint{padding:17px 20px 14px;border:1px solid var(--edge);border-left:4px solid var(--yellow);background:linear-gradient(115deg,var(--panel) 60%,var(--accent-bg));clip-path:var(--cut)}
+.checkpoint h2{margin:2px 0;font:700 32px/1.15 var(--display)}.checkpoint h2 span{color:var(--yellow)}
+.checkpoint small{color:var(--cyan);letter-spacing:.1em}.checkpoint .choices{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.checkpoint .choices button{height:100%;font-size:13px}
+.gateCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.gateCards article{padding:13px 16px;border-top:2px solid var(--green)}
+.gateCards h3{margin:6px 0}.gateCards a{text-decoration:none}.gateCards p,.panelBody p,#decision p{font-size:16px}
+.gateCards b{font:600 13px var(--mono);letter-spacing:.07em}
+.matrix{display:grid;grid-template-columns:1fr repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:14px 0}
+.matrix small{color:var(--label);line-height:1.2;text-align:center}.matrix small:nth-child(4n+1){text-align:left}
+.matrix button{text-transform:uppercase;background:var(--bg);padding:9px 3px}.matrix .chosen{border-color:currentColor;box-shadow:inset 3px 0 currentColor;background:var(--panel-2)}
+.panelBody h3{margin:12px 0 7px}.panelBody .metrics{margin:13px 0}.marker.row span{font:500 13px var(--mono);color:var(--label)}
+#phasePages button{margin-left:6px}button:disabled{opacity:.5;cursor:default}
+@media(min-width:1030px) and (max-width:1370px){nav button{font-size:14px;padding:11px 9px}.hero h1{font-size:3.35vw}.tools select{font-size:13px;padding:8px}.hero .tools{gap:8px}}
+@media(max-width:1060px){.gateCards{grid-template-columns:repeat(2,minmax(0,1fr))}.checkpoint .choices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.gateCards{grid-template-columns:1fr}.checkpoint{padding:12px}.checkpoint .choices{grid-template-columns:repeat(2,minmax(0,1fr))}.matrix small,.matrix button{font-size:10px}.matrix{gap:3px}}
+.classEvidence{display:block;margin:6px 0;line-height:1.45;overflow-wrap:anywhere}
+.classEvidence a{display:inline-block;border-left:2px solid currentColor;padding-left:7px;font-weight:700}
+.classEvidence span{display:block;margin-top:4px;color:var(--label)}
+@media print{.tools,header,nav,button,.filters{display:none}section,article,details{break-inside:avoid}}
+</style></head><body><main>
+<header class="hud-top"><div><a class="edge-brand" id="home"><b>EDGE</b>CORE</a><span class="status"><i class="edge-dot"></i>PHASE 04 · STOCK DATA</span></div><div class="status" id="top"></div></header>
+<div class="row hero"><h1>Gameplay <span>&amp; scripts</span></h1><div class="tools">
+<label>Build<select id="build"><option value="stock251">Cyberpunk 2077 · 2.51</option><option value="stock25">Cyberpunk 2077 · 2.5</option></select></label>
+<label>Gameplay cache<select id="edition"><option value="ep1">Base + Phantom Liberty</option><option value="base">Base game</option></select></label>
+<button class="hud-action" id="download">Save JSON ↓</button></div></div>
+<div class="metrics" id="metrics"></div>
+<nav id="tabs" aria-label="Gameplay studies"></nav>
+<div id="content" aria-live="polite"></div>
+<footer class="row"><span id="fingerprint"></span><span id="info"></span></footer>
+</main><script>
+'use strict';
+const data=/*DATA*/,live=location.protocol!=='file:', $=x=>document.getElementById(x), local=live?'':'http://127.0.0.1:8765';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>Number(x||0).toLocaleString('en-US'),js=x=>esc(JSON.stringify(x,null,2)),pre=x=>'<pre>'+js(x)+'</pre>',badge=x=>'<span class="badge '+esc(x)+'">'+esc(x)+'</span>';
+const metric=(k,v,h)=>'<div class="metric"><label>'+esc(k)+'</label><b>'+num(v)+'</b><small>'+esc(h)+'</small></div>';
+const table=(heads,rows)=>'<table class="'+(heads[0]==='Step'?'routes':'')+'"><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((c,i)=>'<td data-name="'+esc(heads[i])+'">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const fold=(name,body,open=false)=>'<details'+(open?' open':'')+'><summary>'+esc(name)+'</summary>'+body+'</details>';
+const buttons=(list,attr,selected)=>'<div class="choices">'+list.map((x,i)=>'<button data-'+attr+'="'+i+'" class="'+(i===selected?'on':'')+'">'+esc(x)+'</button>').join('')+'</div>';
+const tabs={exit:'Phase 4',investigate:'Investigations',trace:'Item trace',records:'Gameplay records',scripts:'Script calls',conditions:'Conditions',review:'Phase 3 review',browse:'Search indexes'};
+let cat,edition,r,rec,cond,chain,view,params,serial=0,last=null;
+const route=o=>'#'+new URLSearchParams({catalog:cat,edition,...o});
+const go=o=>{let next=route(o);if(location.hash===next)render();else location.hash=next};
+const link=(label,group,key,q='')=>'<a href="'+esc(local+'/gameplay'+route({view:'browse',group,key:key||'',q}))+'">'+esc(label)+'</a>';
+const record=(id,n)=>id?link(n||id,'record',id):esc(n),sym=a=>link((a.owner?a.owner+'.':'')+(a.signature||a.name||a.id),'symbol',a.id);
+const note=()=>live?'':'<div class="note">For index searches and source links, start <b>Open EDGEdb.cmd</b> and open '+link('the local browser','records')+'. Saved examples and downloads work directly from this page.</div>';
+const set=x=>$('content').innerHTML=x;
+function save(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.download=name+'.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)}
+$('download').onclick=()=>save('EDGEdb-gameplay-'+cat+'-'+edition,{version:data.version,scope:data.scope,generation:data.generation,catalog:cat,snapshot:r.snapshot,edition,sources:data.sources,investigations:depth(),phase4:panels(),records:rec,scripts:r.scripts,conditions:cond,chain,followup:r.followup,checks:r.checks[edition],sparse:r.sparse.editions[edition],selection:params,current:last});
+$('build').onchange=()=>go({catalog:$('build').value,view,...(view==='exit'?{panel:params.panel||0}:{}),...(view==='investigate'?{area:params.area||0,machine:params.machine||'',state:params.state||''}:{})});
+$('edition').onchange=()=>go({edition:$('edition').value,view,...(view==='exit'?{panel:params.panel||0}:{}),...(view==='investigate'?{area:params.area||0,machine:params.machine||'',state:params.state||''}:{})});
+$('home').href=live?'/':'../REPORT.html';
+const classPage=live?'/classifications':'Classifications.html';
+const classBrief=(key,proof)=>cat==='stock251'?(proof||data.classifications?.[key]):null;
+function classificationLink(key,proof){
+ const evidence=classBrief(key,proof);
+ if(!evidence)return '';
+ const params=key.startsWith('tdb:')?{group:'records',q:key}:{q:key};
+ return '<small class="classEvidence"><a href="'+esc(classPage+'#'+new URLSearchParams(params))+'">'+
+  esc(evidence.labels.join(' · '))+' ↗</a><span>'+esc(evidence.reason)+'</span></small>'
+}
+function matchesEvidence(row,key,query){
+ const evidence=classBrief(key,row.classification);
+ return !query||JSON.stringify(row).toLowerCase().includes(query)||
+  !!(evidence&&[...evidence.labels,...evidence.flags,evidence.reason].join(' ').toLowerCase().includes(query))
+}
+const headerLinks=live?'<a href="/">Resource explorer ↗</a><a href="/impact">Material inspector ↗</a>':'<a href="FreshInstall.html">Fresh install ↗</a><a href="../REPORT.html">Scan report ↗</a><a href="Selection.html">Resource selection ↗</a><a href="../ROADMAP.html">Roadmap ↗</a>';
+function index(n,a){return Number.isInteger(+n)&&a[+n]?+n:0}
+/*REVIEW*/
+/*EXTENSIONS*/
+/*EXIT*/
+function trace(){
+ const x=chain.example,c=chain.counts,i=index(params.test,x.scenarios),trial=x.scenarios[i];last=trial;
+ set(`<section><div class="row"><h2>Kerenzikov <span class="gold">boost system</span></h2><span class="hud-label">OnEquip · ${num(x.steps.length)} source fields</span></div>
+ <p>Equipping the boost system adds 0.17 to the time scale. Its second effect changes stamina costs only if the Kerenzikov buff is active. The scenario below tests that second effect.</p><div class="flow">
+ ${[['01 / EQUIPMENT','Frontal cortex','Boost system installed'],['02 / STAT MODIFIER','Time scale +0.17','Additive modifier'],['03 / PREREQUISITE','Kerenzikov buff','Status effect required'],['04 / EFFECT','Boost system buff',x.modifiers.length+' stamina modifiers']].map(([a,b,c])=>'<div class="node"><small>'+a+'</small><b>'+b+'</b><span>'+c+'</span></div>').join('')}
+ </div><div class="pair"><article><h3>Change the scenario</h3><p>Choose what is known about the equipment and active buff.</p>${buttons(x.scenarios.map(t=>t.label),'test',i)}</article>
+ <article id="trial"><div class="row"><h3 class="${trial.result}">${esc(trial.state)} path</h3>${badge(trial.result)}</div>${trial.gates.map(t=>'<div class="marker"><b class="'+t.result+'">'+(t.input==='equipment'?'Boost system':'Kerenzikov buff')+'</b> · '+(t.result==='unknown'?'No observation supplied':t.result==='true'?'Present':'Absent from the supplied list')+'</div>').join('')}</article></div></section>
+ <div class="grid"><article><h3>Visual candidate</h3>${x.visual.candidates.map(v=>'<code>'+esc(v.name)+'</code><p>'+num(v.uses)+' effect entries · '+num(v.hosts)+' hosts</p>').join('')}<p>${esc(x.visual.reason)}</p></article>
+ <article><h3>Across this cache</h3><p>${num(c.items)} items checked. ${num(c.eventLinks)} stored equip, attachment and loot links lead to ${num(c.statusPaths)} direct status paths. ${num(c.withAll)} include a prerequisite, visual and stat links.</p>${record(x.item.id,'Inspect the item record ↗')}</article></div>
+ ${fold('Trace all '+x.steps.length+' stored fields',table(['Step','Source and field','Value or record','Evidence'],x.steps.map(a=>[esc(a.role),record(a.id,a.from)+'<small>'+esc(a.field)+(a.idx===null?'':'['+a.idx+']')+'</small>',a.to?record(a.to,a.target):esc(JSON.stringify(a.value)),link(a.flat,'flat',a.flat)+'<small>Field @ '+a.at+' · Value @ '+a.valueAt+'</small>'])))}
+ ${fold('Script evidence · '+x.calls.length+' direct calls','<p>'+esc(x.boundary)+'</p>'+table(['Caller','Target','Call site'],x.calls.map(a=>[sym({...a,id:a.src}),sym({id:a.dst,owner:a.target,signature:a.targetSignature}),'@ '+a.at+(a.native?' · native':'')])))}
+ ${fold('Inputs and decision evidence',pre(trial))}${note()}`)
+}
+function fieldLabel(f){
+ const a=f.nameEvidence||{};
+ return esc(f.field||a.label||'Unassigned')+'<small>'+esc(f.type)+' · '+esc(a.state||f.method)+'</small>'+
+ (a.label&&a.label!==f.field?'<small>'+esc(a.label)+'</small>':'')+
+ (a.state?.includes('conflict')?'<small class="false">Competing names · inspect before use</small>':'')
+}
+function fieldRows(fields){
+ return table(['Field / type','Stored value','Source'],fields.map(f=>[fieldLabel(f),f.targets?.length?f.targets.map(t=>(t.index===null?'':'['+t.index+'] ')+(t.key?link(t.name||t.key,'resource',t.key)+' · '+num(t.providers)+' copies':record(t.id,t.name)+(t.missing?' · missing':''))+classificationLink(t.key||'tdb:'+t.id,t.classification)).join('<br>'):esc(JSON.stringify(f.value)),link(f.flat,'flat',f.flat)+'<small>Field @ '+f.at+'<br>Value @ '+f.valueAt+' · '+f.size+' B</small>'+(f.support?'<small>'+f.support.hits+' matching owners</small>':'')]))
+}
+function hypotheses(list){
+ if(!list?.length)return '';
+ return fold('Provisional labels for unassigned fields · '+list.length,
+ '<p>These hypotheses never create links. A compatible type means that another class has used the same field name and type. Mismatches need special caution.</p>'+
+ table(['Possible owner','Proposed field','Type check','Stored flat'],list.map(m=>[record(m.id,m.name),esc(m.field)+'<small>'+m.hits+' matching owners</small>',esc(m.type)+'<small class="'+(m.typeCheck==='mismatch'?'false':'')+'">'+esc(m.typeCheck)+'</small>',link(m.flat,'flat',m.flat)+(m.value!==undefined?'<small>'+esc(JSON.stringify(m.value))+'</small>':'')])))
+}
+function records(){
+ const c=rec.counts;
+ set(`<section><div class="row"><h2>Gameplay records</h2><span class="hud-label">${esc(rec.file)}</span></div>
+ <p><a href="#view=investigate&amp;area=3&amp;catalog=${cat}&amp;edition=${edition}">Review field names and conflicts ↗</a></p><p>Each flat stores a typed gameplay value. The compiled cache preserves effective values. The original author and inheritance order are unknown.</p>
+ <div class="flow">${[['Schema fields',c.assignedFlats],['Candidate fields',c.candidateFields],['Initially unassigned',c.remainingFlats],['Record types',c.classes]].map(([k,v])=>'<div class="node"><small>'+k+'</small><b>'+num(v)+'</b></div>').join('')}</div>
+ <div class="row"><p>${num(c.missingRecordLinks)} record links lack a matching record. ${num(c.missingResourceLinks)} resource links have no archive provider.</p>${link('Search all records ↗','records')}</div></section>
+ <div class="grid"><article><h3>Resource links</h3>${Object.entries(rec.examples).map(([k,v])=>'<div class="marker">'+link(v.name,'resource',v.key)+'<small> · '+v.providers+(v.providers===1?' copy · ':' copies · ')+num(v.uses)+' uses</small>'+classificationLink(v.key)+'</div>').join('')}</article>
+ <article><h3>Additional field candidates</h3><p>Full flat IDs match a suffix on multiple owners in the same record class and value pool. Candidate names stay provisional.</p>${table(['Owner class','Field','Matches'],rec.candidates.slice(0,4).map(t=>[esc(t.kind),esc(t.field),num(t.hits)]))}</article></div>
+ ${fold('Inspect '+rec.sample.record.name,fieldRows(rec.sample.fields))}
+ ${fold('Browse '+num(c.classes)+' classes','<input aria-label="Filter record classes" id="classFilter" placeholder="Filter classes"><div id="classes"></div>',true)}
+ ${hypotheses(r.sparse.editions[edition].matches)}
+ ${fold('All candidate fields',table(['Owner class','Field','Pool','Matches'],rec.candidates.map(t=>[esc(t.kind),esc(t.field),t.pool,num(t.hits)])))}
+ ${fold('Flat pools · scalars and arrays',table(['Type','Directory entries','Stored values','Nonempty links'],Object.entries(rec.types).map(([k,t])=>[esc(k),num(t.flats),num(t.storedValues),num(t.references)])))}${note()}`)
+ const filter=()=>{$('classes').innerHTML=table(['Class','Records'],Object.entries(rec.classes).filter(([k])=>k.toLowerCase().includes($('classFilter').value.toLowerCase())).map(([k,n])=>['<a href="'+esc(local+'/gameplay'+route({view:'browse',group:'records',kind:k}))+'">'+esc(k)+'</a>',num(n)]))};$('classFilter').oninput=filter;filter()
+}
+function sites(calls){
+ return calls.map(t=>`<div class="marker"><b>${esc(t.name)}</b> <small>@ ${t.at} · ${esc(t.kind)} · ${num(t.candidates.length)} targets ${esc(t.role)}</small><p>${esc(t.evidence)}</p>${t.candidates.map(a=>'<div><code>'+sym(a)+'</code><small> · #'+a.id+(a.native?' · native':'')+'</small></div>').join('')}</div>`).join('')
+}
+function scripts(){
+ const c=r.scripts.counts;
+ set(`<section><div class="row"><h2>Script dispatch</h2>${link('Search symbols ↗','symbols')}</div><p><a href="#view=investigate&amp;area=2&amp;catalog=${cat}&amp;edition=${edition}">Review narrowed dispatch targets ↗</a></p><p>The same stock script file serves both gameplay caches in this build. Calls are decoded from ${num(c.instructions)} instructions in ${num(c.bodies)} bodies.</p></section>
+ <div class="grid">${Object.entries(r.scripts.examples).filter(([k])=>['direct','virtual'].includes(k)).map(([k,t])=>'<article><h3>'+k+' call</h3>'+sym(t.caller)+sites([t])+'</article>').join('')}</div>
+ <section><h3>Call boundaries</h3><p>${num(c.nativeDirect)} direct calls reach native declarations. ${num(c.ambiguous)} virtual sites initially retain multiple candidates. Receiver analysis narrows that figure to ${num(r.dispatch.counts.afterAmbiguous)}. <a href="${esc(route({view:'investigate',area:7}))}">Inspect caller-specific results ↗</a> A shared name cannot establish which listener runs.</p>
+ ${table(['Category','Indexed evidence'],[['Definitions',num(c.definitions)+' across '+num(c.classes)+' classes'],['Overrides',num(c.overrides)],['Callbacks',num(c.callbacks)],['Field access',num(c.writes)+' writes · '+num(c.readCandidates)+' possible reads'],['Subscription patterns',num(c.subscriptions)],['Dispatch patterns',num(c.dispatches)],['Constructed names',num(c.constructedNames)],['Literal uses',num(c.tweakUses)+' TweakDB IDs · '+num(c.resourceUses)+' resources']])}</section>${note()}`)
+}
+function conditions(){
+ const c=cond.counts,i=index(params.example,cond.examples),e=cond.examples[i],list=[e,e.alternative,e.absent],j=index(params.result,list),t=list[j];last=t;
+ set(`<section><div class="row"><h2>Conditions</h2>${link('Search all conditions ↗','conditions')}</div>
+ <p><a href="#view=investigate&amp;area=1&amp;catalog=${cat}&amp;edition=${edition}">Try 14 more conditions ↗</a></p><p>${num(c.nodes)} nodes · ${num(c.conditionLinks)} links · ${num(r.decisions.editions[edition].counts.remainingBoundary)} nodes require more rules. <a href="${esc(route({view:'investigate',area:12}))}">Explore decision rules ↗</a> A missing input keeps the result unknown unless another operand decides the outcome.</p>${buttons(cond.examples.map(a=>a.mode),'example',i)}</section>
+ <div class="grid"><article><h3>${esc(e.name||e.id)}</h3><code>${esc(e.handler)}</code>
+ ${buttons(['Matching','Different','Missing input'],'result',j)}${pre(t.scenario)}</article>
+ <article><h3>Scenario result ${badge(t.result)}</h3><p>${esc(t.reason)}</p><a href="${esc(local+'/gameplay'+route({view:'browse',group:'condition',key:e.id,scenario:JSON.stringify(t.scenario)}))}">Edit scenario and inspect operands ↗</a></article></div>
+ ${fold('Evaluation rules before the spatial pass',table(['Rule','Conditions'],Object.entries(cond.byMode).map(([a,b])=>[esc(a),num(b)])),true)}${note()}`)
+}
+function review(){
+ const labels={materials:'Material parents',loot:'Equipment & loot',motion:'Animation, rigs & visibility',pilot:'Vendor assets'},names=Object.keys(r.followup);
+ const i=index(params.study,names),n=names[i],t=r.followup[n];last=t;
+ set(`<section><h2>Phase 3 follow-up</h2><p>These checks compare the full build and both gameplay caches. Archive assumptions are shown separately.</p>${buttons(names.map(n=>labels[n]),'study',i)}</section>
+ <section><h3>${esc(labels[n])}</h3><p>${esc(t.summary)}</p>${t.findings.map(f=>'<div class="marker"><b class="cyan">'+esc(f.title)+'</b><p>'+esc(f.detail)+'</p></div>').join('')}</section>
+ ${n==='materials'?'<article><h3>Compare the 44 disputed IDs</h3><label>Archive model<select id="model"><option value="all">Full install · no priority assumed</option><option value="content">Base archives only</option><option value="expansion-first">Hypothesis · expansion first</option></select></label><div id="copies"></div></article>'+fold('Missing material IDs',table(['Name or ID','Missing uses'],t.missing.map(x=>[esc(x.name||x.key)+classificationLink(x.key),x.count]))):''}
+ ${fold('Counts and source evidence',pre(t.findings)+pre(t.counts))}${live?'':'<a href="../planning/'+esc(data.sources[n].file)+'">Full investigation JSON ↗</a>'}${note()}`);
+ if(n==='materials'){
+ const list=()=>{let model=$('model').value;$('copies').innerHTML=table(['Material','Eligible archives','Result'],t.conflicts.map(a=>{const v=a.models[model];return [esc(a.name||a.key),v.retained.map(([s,o])=>esc(a.providers.find(p=>p.sid===s&&p.ordinal===o).archive)+' · '+o).join('<br>'),v.selected?'<span class="ok">Single provider</span>':num(v.copies)+' retained']}))};$('model').onchange=list;list()
+ }
+}
+const groups={...phaseGroups,depots:'Compare archive providers',changes:'Find changed records',change:'Compare record by ID or name',differences:'Compare fields and files',lifecycle:'State execution by prefix',execution:'Script paths by ID',fallbacks:'Find alternative evidence',fallback:'Inspect missing resource',exception:'Phase 3 exception',machines:'Find player machines',state:'Player state by prefix',ownership:'Find field roles',context:'Script context ID',consumers:'Find missing resource uses',consumer:'Trace missing resource ID',domains:'Find system traces',domain:'Inspect system trace',dispatch:'Script dispatch ID',fields:'Find field names',prefix:'Fields by record prefix',records:'Find records',flat:'Flat ID or name',loose:'Unassigned flats',resource:'Archive ID',queries:'Find queries',symbols:'Find script symbols',conditions:'Find conditions',record:'Record ID or name',symbol:'Symbol ID',condition:'Evaluate condition',query:'Query ID or name',chain:'Evaluate boost system'};
+function fieldsFor(t){
+ return '<div class="marker"><div class="row"><b>'+record(t.id,t.name||t.id)+'</b>'+badge(t.result)+'</div><p>'+esc(t.reason)+'</p>'+fold('Stored fields · '+t.fields.length,pre(t.fields))+t.children.map(c=>fold((c.via||'Operand')+' · '+c.result,fieldsFor(c))).join('')+'</div>'
+}
+function incoming(rows){
+ return table(['Source','Field','Flat'],rows.map(a=>[a.id?record(a.id,a.name):'Unassigned',esc(a.field||a.nameEvidence?.label||'—')+(a.index==null?'':'['+a.index+']')+'<small>'+esc(a.nameEvidence?.state||a.method)+'</small>',link(a.flat,'flat',a.flat)+'<small>@ '+a.at+'</small>']))
+}
+function actionRows(items){
+ const name=a=>a?record(a.id,a.name):'—';
+ if(!items?.length)return '';
+ return fold('Item events and effectors · '+items.length,table(['Event and package','Effector and script search','Prerequisite','Status effect'],items.map(a=>[
+ esc(a.event)+'['+a.idx+']<br>'+name(a.package),
+ name(a.effector)+(a.kind?'<br>'+link(a.kind,'symbols','',a.kind):''),
+ a.prereq?link(a.prereq.name||a.prereq.id,'condition',a.prereq.id):'—',
+ name(a.status)+(a.status?'<small>'+num(a.nStats)+' modifiers · '+num(a.nVFX)+' visuals</small>':'')
+ ])),true)
+}
+function result(d){
+ const g=d.group;
+ if(Object.hasOwn(phaseGroups,g))return phaseResult(d);
+ if(['depots','changes','change','differences','lifecycle','execution','fallbacks','fallback','exception'].includes(g))return compareResult(d);
+ if(['machines','state','ownership','context','consumers','consumer','domains','domain','dispatch','fields','prefix'].includes(g))return deepResult(d);
+ if(g==='condition')return fieldsFor(d);
+ if(g==='chain')return badge(d.result)+'<p>'+esc(d.reason)+'</p>'+pre(d.gates);
+ if(g==='symbol'){
+ const v=d.symbol;
+ let h='<h3>'+esc([v.owner,v.signature||v.name].filter(Boolean).join('.'))+'</h3><small>'+esc(v.source)+' · @ '+v.at+' · '+esc(v.kind)+(v.native?' · native':'')+(v.callback?' · callback':'')+'</small>';
+ h+='<p>'+link('Inspect dispatch, callbacks and constructed names ↗','dispatch',v.id)+' · '+link('Inspect script context ↗','context',v.id)+' · '+link('Trace script paths ↗','execution',v.id)+'</p>';
+ if(v.base)h+='<p>'+link('Base declaration #'+v.base,'symbol',v.base)+'</p>';
+ for(const [k,n] of Object.entries(d.totals)){
+ if(!n)continue;
+ let body=k==='calls'?sites(d.calls):k==='constants'?d.constants.map(a=>'<div class="marker">'+(a.key?link(a.name||a.key,a.kind==='resource'?'resource':'record',a.key):esc(a.name))+' · '+esc(a.kind)+' @ '+a.at+'</div>').join(''):d[k].map(t=>'<div class="marker">'+sym(t)+' <small>'+esc(t.access||t.mode||t.kind)+' @ '+(t.site||t.at)+'</small></div>').join('');
+ h+=fold(k+' · '+num(n),body||'No further entries on this page.',k==='calls'||k==='callers'||k==='fields')
+ }
+ return h
+ }
+ if(g==='flat')return fieldRoles(d.fields)+(d.scriptUses?.length?fold('Script uses · '+d.scriptUses.length,d.scriptUses.map(x=>'<p>'+link(x.name,'symbol',x.src)+' @ '+x.at+'</p>').join(''),true):'')+hypotheses(d.hypotheses)+(d.fields[0].owner?record(d.fields[0].owner,'Open owning record ↗'):'')+fieldRows(d.fields);
+ if(g==='record'){
+ let t=d.record;
+ return '<h3>'+esc(t.name||d.gapEvidence?.name||t.id)+'</h3><p>'+esc(t.missing?'No record definition in this cache':t.kind+' · '+t.id+' · @ '+t.at)+'</p>'+
+ (d.spellingEvidence?'<div class="note">Proposed record name · '+proofLabel(d.spellingEvidence)+fold('Spelling evidence',pre(d.spellingEvidence.options))+'</div>':'')+
+ (d.comparison?'<p>'+link('Compare stored fields against real definitions ↗','resolution',t.id)+'</p>':'')+
+ '<p>'+link('Compare versions ↗','change',t.id)+' · '+link('Script literal uses','symbols','','tweak:'+t.id)+' · '+link('Condition search','conditions','',t.id)+'</p>'+
+ classificationLink('tdb:'+t.id,t.classification||d.classification)+
+ (d.gapEvidence?.otherEdition?'<p>A definition exists in the other cache. <a href="'+esc(route({view:'browse',group:'record',edition:edition==='ep1'?'base':'ep1',key:t.id}))+'">Inspect that edition ↗</a></p>':'')+
+ (d.prefixCount?'<p>'+link('View '+num(d.prefixCount)+' additional fields under this prefix','prefix',t.id)+'</p>':'')+hypotheses(d.hypotheses)+actionRows(d.actions)+(t.queries.length?fold('Member of '+t.queries.length+' query lists',t.queries.map(a=>link(a.name||a.id,'query',a.id)+' ['+a.idx+']').join('<br>')):'')+
+ fold('Used by · '+num(d.total),incoming(d.incoming),true)+fold('Fields · '+d.fields.length,fieldRows(d.fields),true)+'<p>'+esc(d.inheritance)+'</p>'
+ }
+ if(g==='resource')return (d.gapEvidence?'<p>'+link('Trace gameplay consumers ↗','consumer',d.key)+' · '+link('Check alternatives ↗','fallback',d.key)+' · '+link('Physical evidence ↗','provider',d.key)+'</p>':'')+'<h3>'+esc(d.key)+'</h3><p><a href="/#'+esc(new URLSearchParams({catalog:cat,key:d.key}))+'">Inspect archives ↗</a> · '+link('Script literal uses','symbols','','resource:'+d.key.split(':')[1])+'</p>'+
+ (d.providers.length?table(['Archive','ID','Ordinal'],d.providers.map(a=>[esc(a.archive),a.sid,a.ordinal])):'<p>No archive provider matched.</p>'+classificationLink(d.key,d.classification)+(d.gapEvidence?'<p>'+esc(d.providerEvidence?.state==='new candidate'?'Candidate · '+d.providerEvidence.name:d.gapEvidence.name?'Known path · '+d.gapEvidence.name:d.gapEvidence.proposals.length?'Candidate · '+d.gapEvidence.proposals.join(', '):'No supported spelling')+'</p>'+fold('Cross-build evidence',pre(d.gapEvidence)):'') )+'<h3>Gameplay uses</h3>'+incoming(d.rows);
+ if(!d.rows.length)return '<p>No matches in the selected scope.</p>';
+ const follow={records:'record',queries:'query',query:'record',loose:'flat',symbols:'symbol',conditions:'condition'}[g];
+ return (g==='query'?'<h3>'+esc(d.name||d.id)+'</h3>':'')+table(['Type','Name or signature','ID and evidence'],d.rows.map(a=>[esc(a.kind||groups[g])+'<small>'+esc(a.mode||a.access||'')+'</small>',g==='symbols'?sym(a):link(a.name||a.id,follow,a.id),esc(a.id)+'<small>@ '+(a.at??a.memberAt??'—')+(a.index!=null?' · Member '+a.index:'')+(a.members!=null?' · '+num(a.members)+' members':'')+'</small>']))
+}
+async function browse(){
+ const id=serial,g=Object.hasOwn(groups,params.group)?params.group:'records',many=t=>['spellings','resolutions','exclusions','providers','receivers','collisions','unmodelled','records','queries','symbols','loose','conditions','domains','fields','machines','ownership','consumers','changes','differences','fallbacks','depots'].includes(t);
+ const key=params.key||'',q=params.q||'',offset=Math.max(0,parseInt(params.offset)||0),kind=params.kind||'';
+ const opt=Object.entries(groups).map(([k,n])=>'<option value="'+k+'" '+(k===g?'selected':'')+'>'+esc(n)+'</option>').join('');
+ const draft=params.scenario||(g==='chain'?JSON.stringify(chain.example.scenarios[0].scenario):'{}');
+ set(`<section><h2>Search indexes</h2><p>Search by name, ID or class. Choose a specific ID lookup for a single record or flat. Script searches also accept <code>tweak:123</code> and <code>resource:123</code>.</p>
+ <form id="search"><div class="filters"><select aria-label="Index" id="group">${opt}</select><input id="term" aria-label="Name or ID" placeholder="Enter a name or ID" value="${esc(many(g)?q:key)}" maxlength="256"><button class="hud-action">${live?'Run':'Open local search ↗'}</button></div>
+ <label id="category" hidden>Phase 3 source<select id="exceptionType"><option value="material">Material</option><option value="world">World</option><option value="pilot">Vendor</option></select></label>
+ <div id="editor"><label for="scenario">Scenario JSON</label><textarea id="scenario" spellcheck="false" rows="4">${esc(draft)}</textarea></div></form>
+ ${kind?'<p>Filter · '+esc(kind)+'</p>':''}<p>Try ${link('sprint transitions','state','playerStateMachineLocomotion.sprint')} · ${link('missing resource consumers','consumers')} · ${record(chain.example.item.id,'the boost system')} · ${link('Oda sprint','records','','OdaBoss.Sprint')} · ${link('a missing texture','resource',rec.examples.missing.key)} · ${link('Jackie’s weapon check','condition',cond.examples[0].id)}</p>
+ </section>${note()}<div id="answer"></div>`)
+ $('exceptionType').value=['world','material','pilot'].includes(kind)?kind:'material';
+ function adjust(){const mode=$('group').value;$('category').hidden=mode!=='exception';$('editor').hidden=!['condition','chain'].includes(mode);$('term').hidden=mode==='chain'||mode==='exit'}
+ adjust();$('group').onchange=()=>{adjust();$('term').value='';$('scenario').value=$('group').value==='chain'?JSON.stringify(chain.example.scenarios[0].scenario):'{}'};
+ $('search').onsubmit=ev=>{
+ ev.preventDefault();const mode=$('group').value,t=$('term').value.trim(),next={view,group:mode,[many(mode)?'q':'key']:t};
+ if(mode==='exception')next.kind=$('exceptionType').value;
+ if(!$('editor').hidden)next.scenario=$('scenario').value;
+ if(live)go(next);else location.href=local+'/gameplay'+route(next)
+ };
+ if(!live)return;
+ $('answer').textContent='Reading the local index…';
+ try{
+ const request={catalog:cat,edition,group:g,key,q,kind,limit:25,offset};
+ if(g==='condition'||g==='chain')request.scenario=draft;
+ const response=await fetch('/api/gameplay?'+new URLSearchParams(request)),d=await response.json();
+ if(id!==serial)return;
+ if(!response.ok)throw Error(d.error);
+ if(d.source.snapshot!==r.snapshot||d.source.generation!==data.generation||d.source.sha!==rec.sha||d.source.scriptSha!==r.scripts.sha256)throw Error('Indexes changed. Rebuild the gameplay reader.');
+ last=d;
+ const n=d.totals?Math.max(...Object.values(d.totals)):d.total;
+ const pages=n==null?'':'<div class="row"><small>'+num(n)+' '+(g==='symbol'?'entries in longest list':g==='record'?'incoming references':'matches')+' · offset '+num(offset)+'</small><div class="tools">'+(offset?'<button data-offset="'+Math.max(0,offset-25)+'">Previous</button>':'')+(n>offset+25?'<button data-offset="'+(offset+25)+'">Next</button>':'')+'</div></div>';
+ $('answer').innerHTML='<section>'+pages+result(d)+pages+fold('Complete response · JSON',pre(d))+'</section>'
+ }catch(e){if(id===serial)$('answer').innerHTML='<p class="false">'+esc(e.message)+'</p>'}
+}
+function render(){
+ serial++;last=null;params=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+ cat=params.catalog==='stock25'?'stock25':'stock251';edition=params.edition==='base'?'base':'ep1';
+ view=Object.hasOwn(tabs,params.view)?params.view:'exit';
+ $('build').value=cat;$('edition').value=edition;
+ $('top').innerHTML=headerLinks+(cat==='stock251'&&data.classifications?'<a href="'+classPage+'">Classifications ↗</a>':'');
+ r=data.catalogs[cat];rec=r.records.editions[edition];cond=r.conditions.editions[edition];chain=r.chain.editions[edition];
+ const c=rec.counts,s=r.scripts.counts;
+ $('metrics').innerHTML=metric('Gameplay records',c.records,num(c.flats)+' typed fields')+metric('Script functions',s.functions,num(s.instructions)+' instructions')+metric('Call sites',s.direct+s.virtual,num(r.receivers.counts.narrowedSites)+' sites narrow by context')+metric('Condition nodes',cond.counts.nodes,num(cond.counts.conditionLinks)+' condition links');
+ $('tabs').innerHTML=Object.entries(tabs).map(([k,n])=>'<button data-tab="'+k+'" class="'+(k===view?'on':'')+'">'+n+'</button>').join('');
+ $('fingerprint').textContent=rec.file+' · SHA-256 '+rec.sha.slice(0,16)+' · Static evidence';
+ $('info').textContent=live?'Read-only local indexes':'Offline edition · Start Open EDGEdb.cmd for source links';
+ ({exit,investigate,trace,records,scripts,conditions,review,browse})[view]()
+}
+document.addEventListener('click',ev=>{
+ const d=ev.target.dataset;
+ if(d.tab)go({view:d.tab});
+ if(d.area!=null)go({view:'investigate',area:d.area});
+ for(const k of ['rule','site','family','missing','examplecase'])if(d[k]!=null)go({view:'investigate',area:params.area||0,[k]:d[k]});
+ for(const k of ['result','example','study','test','offset','variant','scriptcase'])if(d[k]!=null){go({...params,...(k==='example'?{result:'0'}:{}),[k]:d[k]});break}
+});
+window.addEventListener('hashchange',render);render()
+</script></body></html>

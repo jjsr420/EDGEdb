@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What's inside · EDGEdb documentation</title>
+<link rel="icon" type="image/png" href="/assets/brand/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<div class="navstack">
+<div class="bar"><div class="wrap">
+  <span><span class="dot"></span><b>EDGEMODDERS</b> / CYBERPUNK 2077 / AI-FIRST MODDING</span>
+  <nav aria-label="Primary navigation">
+    <a href="https://edgemodders.ai/wiki/first-hour.html">Get started</a>
+    <a href="https://edgemodders.ai/#community">About</a>
+    <a href="https://edgemodders.ai/#why">Why</a>
+    <a href="https://edgemodders.ai/#loop">The loop</a>
+    <a href="https://edgemodders.ai/#tools">Tools</a>
+    <a href="https://edgemodders.ai/#principles">Principles</a>
+    <a href="https://edgemodders.ai/platform.html">Platform</a>
+    <a href="https://edgemodders.ai/wiki/">Wiki</a>
+    <a href="https://edgemodders.ai/#join">Join</a>
+    <a href="/#/">Database</a>
+  </nav>
+</div></div>
+<div class="bar bar2"><div class="wrap">
+  <nav id="hudNav" aria-label="Database sections">
+    <a href="/#/">Overview</a>
+    <a href="/#/search">Files</a>
+    <a href="/#/scenes">Scenes</a>
+    <a href="/#/world">World</a>
+    <a href="/#/quests">Quests</a>
+    <a href="/#/records">Records</a>
+    <a href="/#/library">Library</a>
+    <a href="/docs.html" aria-current="page">Documentation</a>
+    <a href="/graph">Graph</a>
+    <a href="/heatmap">Heatmap</a>
+  </nav>
+  <div class="topsearch" id="topSearchWrap" role="search">
+    <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+    <input id="topSearch" type="text" inputmode="search" placeholder="Search EDB…" aria-label="Search EDB" autocomplete="off" spellcheck="false" aria-controls="searchDrop" aria-expanded="false">
+    <kbd aria-hidden="true">/</kbd>
+    <div class="search-drop" id="searchDrop" hidden></div>
+  </div>
+  <a class="console-link" href="/console">Console <span aria-hidden="true">↗</span></a>
+</div></div>
+</div>
+<main class="wrap doc" tabindex="-1" style="padding-block:26px 0">
+<nav class="docs-tabs" aria-label="Documentation pages"><a href="/docs.html">Start here</a><a href="/docs-explorer.html">The explorer</a><a href="/docs-keys.html">Keys & links</a><a href="/docs-data.html" aria-current="page">What's inside</a><a href="/docs-api.html">API reference</a><a href="/docs-recipes.html">Recipes</a><a href="/docs-ai.html">AI assistants</a></nav>
+<div class="kicker" style="margin-bottom:8px">// EDGEdb · What's inside</div>
+<h1 style="font-size:clamp(34px,5.5vw,58px)">What's inside</h1>
+<p class="doc-lead">The two catalogs, every core table with its meaning and live row count, the structure dumps, and where each number comes from.</p>
+<section id="catalogs">
+<h2>The two catalogs</h2>
+<p>A catalog is one installed game, read in full and pinned. The pin is a snapshot hash over all 114 source archives — if any game file changes, the snapshot changes and old claims can be re-checked against it.</p>
+<pre>{ "catalogs": [
+  { "catalog": "stock25",  "build": "3.0.5813403",
+    "snapshot": "5a0690305c91cc6ce7333faa93f8ec885a614f7542ef0e387ed197b71404519a",
+    "edge_count": "5044207", "imported_at": "2026-12-22T09:11:07.876Z" },
+  { "catalog": "stock251", "build": "3.0.5832351",
+    "snapshot": "207aaafddfd63b7f9cbc1e0ee4b8e5df0ad271d5dd5418093284173c99611dff",
+    "edge_count": "5045615", "imported_at": "2026-12-22T09:05:30.645Z" } ] }</pre>
+<p><code>stock251</code> is the default everywhere; pass <code>catalog=stock25</code> where an endpoint supports it to read the older build.</p>
+</section>
+
+<section id="groups">
+<h2>The 343 tables, grouped</h2>
+<p><code>GET /api/tables</code> returns every table with its live row count, its group and a one-line description. The groups:</p>
+<ul>
+<li><b>core</b> — the 32 <code>public.edb_*</code> tables below: the catalogue itself and its decoded layers.</li>
+<li><b>structures</b> — 311 schemas (<code>s_*</code>): raw per-file decode dumps imported as-is. One schema per source file type — <code>s_p4_records</code>, <code>s_p4_scripts</code>, <code>s_materials</code>, <code>s_repair_record_names</code> and so on. When a study needed a table, it landed here.</li>
+</ul>
+</section>
+
+<section id="core">
+<h2>The core tables</h2>
+<p>Live row counts at the current snapshot:</p>
+<table class="data">
+<tr><th>Table</th><th>Rows</th><th>What it holds</th></tr>
+<tr><td><code>edb_catalogs</code></td><td>2</td><td>The two catalogs: build, snapshot hash, import time.</td></tr>
+<tr><td><code>edb_sources</code></td><td>114</td><td>The source <code>.archive</code> files: name, size, header hash, stamp.</td></tr>
+<tr><td><code>edb_providers</code></td><td>1,185,300</td><td>Which archive holds which key: key, source id, ordinal, digest, stored size.</td></tr>
+<tr><td><code>edb_inspections</code></td><td>1,185,300</td><td>One row per stored copy: decoded status, kind (from the bytes), version, flags, import count.</td></tr>
+<tr><td><code>edb_names</code></td><td>3,145,959</td><td>Readable paths for keys, per catalog — more than one name per key is allowed.</td></tr>
+<tr><td><code>edb_edges</code></td><td>10,123,825</td><td>Import links: key mentions key, with the archive entry and position as provenance.</td></tr>
+<tr><td><code>edb_classifications</code></td><td>27,554</td><td>One explanation and evidence row per key the files ask for that is absent from the build.</td></tr>
+<tr><td><code>edb_scenes</code></td><td>8,667</td><td>Decoded <code>.scene</code> resources: path, chunk counts, entity graph.</td></tr>
+<tr><td><code>edb_world_sectors</code></td><td>47,988</td><td>Streaming sectors: path, category, version.</td></tr>
+<tr><td><code>edb_world_sector_descriptors</code></td><td>50,087</td><td>Per-sector descriptors.</td></tr>
+<tr><td><code>edb_world_sector_variants</code></td><td>34,544</td><td>Appearance variants inside sectors.</td></tr>
+<tr><td><code>edb_world_inplace_contents</code></td><td>7,324</td><td>In-place sector contents.</td></tr>
+<tr><td><code>edb_quest_resources</code></td><td>4,646</td><td>Quest phase resources: path, root type, graphs.</td></tr>
+<tr><td><code>edb_quest_nodes</code></td><td>451,415</td><td>Decoded quest nodes.</td></tr>
+<tr><td><code>edb_quest_sockets</code></td><td>1,564,184</td><td>Node socket connections.</td></tr>
+<tr><td><code>edb_quest_connections</code></td><td>506,800</td><td>Connections between quest nodes and sockets.</td></tr>
+<tr><td><code>edb_quest_facts</code></td><td>62,632</td><td>Facts attached to decoded quest graphs.</td></tr>
+<tr><td><code>edb_documents</code></td><td>222</td><td>This project's own planning documents, searchable by body text.</td></tr>
+<tr><td><code>edb_deep_links</code></td><td>6,793,364</td><td>Transitive links: what a key reaches through multiple hops.</td></tr>
+<tr><td><code>edb_deep_result</code></td><td>1,186,841</td><td>Per-key results of the deep walk.</td></tr>
+<tr><td><code>edb_struct_import</code></td><td>342</td><td>Manifest of the imported structure schemas and their sizes.</td></tr>
+<tr><td><code>edb_meta</code></td><td>4</td><td>Import metadata key/value rows.</td></tr>
+<tr><td><code>edb_anim_join_edges</code></td><td>28</td><td>Animation-event join edges (P6 study).</td></tr>
+<tr><td><code>edb_p5_animsets / pairs / events</code></td><td>30 / 622 / 3,952</td><td>The animset population census.</td></tr>
+<tr><td><code>edb_p8_predictions</code></td><td>15</td><td>Live-test predictions and their outcomes.</td></tr>
+<tr><td><code>edb_world_blocks / worlds</code></td><td>5 / 3</td><td>World roots and their blocks.</td></tr>
+</table>
+<p>Analysis layers (<code>edb_deep_*</code>, <code>edb_p5_*</code>, <code>edb_p8_*</code>, <code>edb_anim_join_*</code>) are the outputs of the project's studies — each one exists because a phase needed it, and each is documented in its study file.</p>
+</section>
+
+<section id="structures">
+<h2>Structure dumps — the <code>s_*</code> schemas</h2>
+<p>Where the core tables are the <i>catalogue</i>, the 311 <code>s_*</code> schemas are the <i>decoded detail</i>: raw tables imported from per-file decode passes. Examples:</p>
+<ul>
+<li><code>s_p4_records</code> — TweakDB records, flats, and record-to-record references, decoded from <code>tweakdb.bin</code> in both editions.</li>
+<li><code>s_p4_scripts</code> — Redscript symbols and string literals.</li>
+<li><code>s_materials</code> — material, look and part tables.</li>
+<li><code>s_p4_dictionary</code> — the TweakDB label dictionary.</li>
+<li><code>s_repair_record_names</code> — synthesized and applied record-name repairs, with their basis and evidence.</li>
+</ul>
+<p>Browse them in the <b>Library</b> under "structure dumps", or query them like any table: <code>/api/table/s_materials/material?limit=5</code>. The <code>edb_struct_import</code> manifest lists every schema with its row count, byte size and the source file it came from — so any number in any study can be traced back to the decode pass that produced it.</p>
+</section>
+
+<section id="provenance">
+<h2>Where the numbers come from</h2>
+<p>Every import writes its own provenance: the snapshot hash in <code>edb_catalogs</code>, per-archive header hashes in <code>edb_sources</code>, per-copy digests in <code>edb_providers</code>, and the import manifest in <code>edb_struct_import</code>. That is why a count in this database can be defended: it names the exact installed files it was computed from.</p>
+</section>
+
+<div class="pagefoot"><span>← Previous: <a href="docs-keys.html">Keys & links</a></span><span>Next: <a href="docs-api.html">API reference</a> →</span></div>
+</main>
+<footer class="wrap">
+  <span class="brandline"><span><span class="dot"></span>EDGEMODDERS &middot; EDGEMODDERS.AI</span><a class="discord" href="https://discord.gg/63qP3Erw43"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.8 19.8 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.927 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.009c.12.099.246.198.373.292a.077.077 0 0 1-.007.128c-.598.349-1.22.645-1.873.891a.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.182 0-2.157-1.086-2.157-2.42 0-1.332.956-2.418 2.157-2.418 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.086-2.157-2.42 0-1.332.955-2.418 2.157-2.418 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419z"/></svg>Join our Discord</a></span>
+  <span><a href="https://github.com/Edgemodders/EDGEweb">Site source</a></span>
+  <p>A fan community, not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A. Built on the work of the WolvenKit team and the wider Cyberpunk 2077 modding community.</p>
+</footer>
+<script>
+(function () {
+  var input = document.getElementById('topSearch');
+  if (!input) return;
+  function go() {
+    var q = input.value.trim();
+    if (!q) { input.focus(); return; }
+    // 1-character queries land on the explorer search page, which shows the minimum-length hint.
+    location.href = '/#/search?q=' + encodeURIComponent(q);
+  }
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); go(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    var tag = (t && t.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    e.preventDefault();
+    input.focus();
+    input.select();
+  });
+})();
+</script>
+</body>
+</html>

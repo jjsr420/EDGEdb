@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EDGEdb | Placement identities</title>
+<style>
+/*HUD*/
+main{width:min(1430px,94%);margin:auto;padding-bottom:48px} .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap} input,select{padding:6px 10px;max-width:100%}
+#q{flex:1;min-width:min(280px,100%)} #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+#stats div,article,aside{background:var(--panel);padding:16px;border:1px solid var(--line);min-width:0;overflow-wrap:anywhere} #stats div{border-top:2px solid var(--cyan);clip-path:var(--notch);font:500 15px var(--body)}
+#stats b{display:block;font:700 30px var(--display);color:var(--yellow)} .panes{display:grid;grid-template-columns:minmax(300px,27%) 1fr;gap:14px;margin-top:16px}
+button{background:var(--panel-2);color:var(--fg);border:1px solid var(--edge);padding:6px 12px} button:hover{border-color:var(--cyan)}button:disabled{opacity:.45}
+#list{max-height:75vh;overflow:auto;margin-top:12px}#list button{display:block;width:100%;text-align:left;margin-bottom:4px;border-left:3px solid var(--edge)} #list .on{border-left-color:var(--yellow);background:var(--selected);color:var(--yellow)}
+code,a{font:400 13px/1.6 var(--mono);display:block} a{overflow-wrap:anywhere} h2{font:500 clamp(15px,2vw,21px) var(--mono);color:var(--yellow);margin:0;text-transform:none} h3{font-size:16px;color:var(--cyan);margin:16px 0 6px;border-top:1px solid var(--line);padding-top:14px}article{padding:22px} p{margin:7px 0;color:var(--label)}
+.bar>h2{flex:1} article .bar{margin-bottom:10px} .warn{color:var(--alert)}#num{width:86px}footer{font-size:16px;color:var(--dim);margin-top:16px;overflow-wrap:anywhere}
+@media(max-width:820px){.panes{grid-template-columns:1fr}#list{max-height:220px}#stats{grid-template-columns:repeat(2,1fr)} article{padding:12px}}
+</style><main>
+<nav class="hud-top"><div class="edge-brand"><b>EDGE</b>core</div><div class="status"><i class="edge-dot"></i>OFFLINE / PHASE 03</div><a href="Phase3.html">Phase 3</a><a id="back">World exceptions</a><select aria-label="Stock build" id="build"><option value="stock251">Stock 2.51</option><option value="stock25">Stock 2.5</option></select></nav>
+<header class="hud-hero"><div class="hud-label">World streaming / Quest &amp; always-loaded sectors</div><h1>Placement <span>identities</span></h1><p>Trace each unnamed ID from a world placement to its sector, quest fields and linked assets. A matching prefab number gives us a lead. All 1,026 depot paths remain open.</p></header>
+<div id="stats"></div>
+<div class="bar"><input id="q" aria-label="Search" placeholder="Search by ID, quest, sector, asset or node"><select id="category" aria-label="Evidence"><option value="">All evidence</option><option>same owner</option><option>other node</option><option>cooked only</option><option>owner differs</option></select><select id="family" aria-label="Sector family"><option value="">All sectors</option><option>Quest</option><option>AlwaysLoaded</option></select><button id="clear">Reset</button></div>
+<div class="panes"><aside><div id="total" class="hud-label" aria-live="polite">Reading local data…</div><div id="list"></div></aside><article id="info"></article></div>
+<footer>All data is embedded. Source links open the matching EDGEdb snapshot in the local explorer on port 8765. Static links and authored defaults cannot confirm runtime activation.<div id="snap"></div></footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=n=>Number(n).toLocaleString('en-US'),args=new URLSearchParams(location.hash.slice(1));
+let raw,cat,id,selected,filter,byKey;
+function add(parent,tag,text,style){const el=document.createElement(tag);el.textContent=text||'';if(style)el.className=style;parent.append(el);return el}
+function stock(){
+ id=$('build').value;cat=raw.catalogs[id];$('back').href='Exceptions.html#tab=world&catalog='+id;$('snap').textContent=cat.snapshot;
+ const c=cat.counts,stats=$('stats');stats.replaceChildren();
+ for(const [n,label] of [[c.uses,'Placements across '+c.hostSectors+' sector copies'],[c.sameOwnerIds,'IDs matching their own node'],[c.otherNodeIds,'IDs matching another node only'],[c.cookedOnlyIds,'IDs with cooked slots only']]){
+ const el=add(stats,'div');add(el,'b',fmt(n));el.append(label)}
+ byKey=new Map(cat.rows.map(x=>[x.key,[x.key,Object.keys(x.types),Object.keys(x.hosts).map(k=>{const h=cat.hosts[k];return [h.name,h.prefab,h.questFields.map(t=>t.name)]}),x.placements.map(p=>[p.nodeRef,cat.hosts[p.host].owners[p.chunk].debug]),Object.keys({...x.assets,...x.fields}).map(k=>[k,cat.assets[k].name])].join(' ').toLowerCase()]));
+ show()
+}
+function show(){
+ const q=$('q').value.toLowerCase().trim(),a=$('category').value,b=$('family').value;
+ filter=cat.rows.filter(x=>(!a||(a==='owner differs'?x.otherOwnerValue:x.status===a))&&(!b||Object.keys(x.hosts).some(k=>cat.hosts[k].family===b))&&byKey.get(x.key).includes(q));
+ $('total').textContent=fmt(filter.length)+' IDs / '+fmt(filter.reduce((n,x)=>n+x.uses,0))+' uses';$('list').replaceChildren();
+ for(const x of filter){const btn=add($('list'),'button');btn.dataset.key=x.key;add(btn,'code',x.key.slice(6));btn.append(x.status+'  ·  '+fmt(x.uses)+' uses');btn.onclick=()=>view(x)}
+ view(filter.find(x=>x.key===selected)||filter[0])
+}
+function view(x,i){
+ const panel=$('info'); panel.replaceChildren();
+ if(!x){add(panel,'p','No matching IDs. Try another name or reset the filters.');return}
+ selected=x.key; const a=$('category').value,b=$('family').value;
+ const host=p=>cat.hosts[p.host],owner=p=>host(p).owners[p.chunk],match=p=>owner(p).sourcePrefabHash===x.key.slice(6);
+ if(i===undefined)i=Math.max(0,x.placements.findIndex(p=>(!b||host(p).family===b)&&(a==='owner differs'?owner(p).sourcePrefabHash&&!match(p):!x.sameOwner||b||match(p))));
+ i=Math.min(x.uses-1,Math.max(0,Math.floor(i)||0));
+ const p=x.placements[i],h=host(p),o=owner(p);
+ for(const e of $('list').children)e.classList.toggle('on',e.dataset.key===x.key);
+ history.replaceState(null,'','#'+new URLSearchParams({catalog:id,key:x.key,use:i+1}));
+ const txt=t=>add(panel,'p',t),head=t=>add(panel,'h3',t),code=t=>add(panel,'code',t);
+ function jump(t,r,opt={chunk:r.chunk,byteOffset:r.offset}){
+ const link=add(panel,'a',t+' ↗');link.href='http://127.0.0.1:8765/#'+new URLSearchParams({catalog:id,key:r.key,sid:r.sid,ordinal:r.ordinal,structure:1,structureSnapshot:cat.snapshot,...opt});link.target='_blank';link.rel='noopener'}
+ const world=(t,group,index)=>jump(t,h,{structureView:'structureWorld',worldGroup:group,worldOffset:Math.floor(index/40)*40,worldEntry:index});
+ const bar=add(panel,'div','','bar');add(bar,'h2',x.key);add(bar,'button','Export JSON','hud-action').onclick=()=>{
+ const hosts=Object.fromEntries(Object.keys(x.hosts).map(k=>[k,cat.hosts[k]])),assets=Object.fromEntries(Object.keys({...x.assets,...x.fields}).map(k=>[k,cat.assets[k]]));
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify({version:raw.version,generation:raw.generation,catalog:id,snapshot:cat.snapshot,row:x,hosts,assets},null,2)],{type:'application/json'}));link.download=id+'-'+x.key.slice(6)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)};
+ txt(x.status==='same owner'?fmt(x.sameOwner)+' placements match sourcePrefabHash on their own node.':x.status==='other node'?'The same number occurs on other nodes. No owner here declares it.':'No sourcePrefabHash match in this build. Every use has a cooked slot.');
+ if(x.sourceExample){const s=x.sourceExample;jump(fmt(x.sourceCount)+' fields in '+fmt(x.sourceSectors)+' sectors · example '+(s.debug||s.type)+' / '+(s.name||s.key),s)}
+ if(x.otherOwnerValue)add(panel,'p',fmt(x.otherOwnerValue)+' placements carry a different owner value.','warn');
+ head('Placement · '+h.family);
+ const nav=add(panel,'div','','bar'),prev=add(nav,'button','Prev'),num=add(nav,'input');num.type='number';num.min=1;num.max=x.uses;num.value=i+1;num.id='num';num.ariaLabel='Occurrence';nav.append('of '+fmt(x.uses));
+ const next=add(nav,'button','Next');prev.disabled=!i;next.disabled=i===x.uses-1;prev.onclick=()=>view(x,i-1);next.onclick=()=>view(x,i+1);num.onchange=()=>view(x,num.value-1);
+ world(h.name||h.key,'nodes',p.index);code(p.host+' · record '+p.index+' · buffer +'+p.offset+' · XYZ '+p.xyz.map(n=>n.toFixed(2)).join(' / '));code('Chunk '+p.chunk+' · '+o.type+(o.debug?' · '+o.debug:''));
+ if(p.nodeRef)code(p.nodeRef);
+ if(o.sourcePrefabHash)jump((match(p)?'Matches':'Different')+' · sourcePrefabHash '+o.sourcePrefabHash,h,{chunk:p.chunk,byteOffset:o.sourceOffset});
+ head('Streaming scope · range '+p.range);
+ if(h.prefab){code(h.prefab);txt(h.hashMatches?'The normalized NodeRef reproduces this quest sector filename.':'Filename differs.')}
+ const variant=h.variants[p.range];if(variant)code(Object.entries(variant).map(([k,v])=>k+' = '+v).join(' · '));
+ for(const d of h.descriptors)jump('Block '+d.sid+'/'+d.ordinal+' · descriptor '+d.index,d,{chunk:0,byteOffset:d.nodeOffset??d.offset});
+ if(h.questFields.length){txt('Quest fields sharing a prefab alias');for(const z of h.questFields)jump((z.name||z.key)+' · '+z.path+' → '+z.value,z)}
+ else txt(h.prefab?'No exact phase prefab alias found.':'This sector is marked always loaded.');
+ head('Companion assets');
+ const asset=k=>{const t=cat.assets[k];return (t.name||k)+' · '+(t.embedded?'embedded':t.providers+' providers')};
+ if(p.cooked)world(p.role+' · slot '+p.instance+' · '+asset(p.cooked),'tails',p.cookedIndex);
+ for(const z of o.imports||[])jump((z.through?z.through+' → ':'')+z.field+' · '+asset(z.target),{...h,...z});
+ if(!p.cooked&&!o.imports)txt('No aligned cooked slot or direct owner import for this placement.');
+}
+(async()=>{
+ const bytes=Uint8Array.from(atob('/*PAYLOAD*/'),c=>c.charCodeAt(0));
+ raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ $('build').value=args.get('catalog')==='stock25'?'stock25':'stock251';selected=args.get('key');stock();
+ if(args.has('use')&&filter.some(x=>x.key===args.get('key')))view(filter.find(x=>x.key===selected),args.get('use')-1);
+ $('build').onchange=stock;$('q').oninput=show;$('family').onchange=$('category').onchange=show;
+ $('clear').onclick=()=>{$('q').value=$('family').value=$('category').value='';selected=null;show()};
+})().catch(e=>{$('total').textContent=e.message;throw e});
+</script></html>

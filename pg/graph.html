@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph · EDGEdb</title>
+<link rel="icon" href="/assets/brand/icon.png">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/app.css">
+<style>
+  body.gmap-page { padding-bottom: 0; }
+  .navstack { position: sticky; top: 0; z-index: 30; }
+  .bar.bar2 nav a[aria-current="page"] { color: var(--yellow); }
+  .bar2 .console-link { margin-left: auto; }
+
+  .gmap-shell { --navh: 92px; display: flex; flex-direction: column; gap: 9px;
+    width: 100%; max-width: 1900px; margin-inline: auto;
+    height: calc(100dvh - var(--navh)); padding: 10px 0 12px; }
+
+  .gmap-head { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+  .gmap-title { min-width: 170px; }
+  .gmap-title .kicker { font-size: 10px; }
+  .gmap-title h1 { font-size: 26px; margin: 1px 0 0; line-height: 1; letter-spacing: .03em; }
+  .gmap-search-wrap { position: relative; flex: 1 1 300px; min-width: 220px; max-width: 560px;
+    display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--cyan); padding: 4px 10px 4px 12px; }
+  .gmap-search-wrap svg { width: 15px; height: 15px; stroke: var(--dim); flex: none; margin-right: 8px; }
+  #gmapSearch { flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+    color: var(--fg); font: 500 15px var(--body); padding: 5px 0; }
+  #gmapSearch::placeholder { color: var(--dim); }
+  .gmap-search-wrap kbd { font: 500 10px var(--mono); color: var(--dim); border: 1px solid var(--line); padding: 1px 5px; margin-left: 6px; }
+  .gmap-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40;
+    background: var(--panel); border: 1px solid var(--cyan); max-height: 380px; overflow: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .gmap-results .gr-head { padding: 8px 10px 4px; font: 500 10px var(--mono); letter-spacing: .14em;
+    text-transform: uppercase; color: var(--dim); }
+  .gmap-results .gr-item { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left;
+    background: transparent; border: 0; border-top: 1px solid var(--line); color: var(--fg);
+    padding: 8px 10px; cursor: pointer; font: 500 14px var(--body); }
+  .gmap-results .gr-item:hover, .gmap-results .gr-item.active { background: var(--panel-2); }
+  .gmap-results .gr-item.active .gr-main { color: var(--yellow); }
+  .gmap-results .gr-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gmap-results .gr-sub { font: 400 11px var(--mono); color: var(--dim); flex: none; }
+  .gmap-results .gr-dot { width: 8px; height: 8px; flex: none; margin-top: 5px; }
+  .gmap-results .gr-empty { padding: 10px; color: var(--dim); font-size: 14px; }
+  .gmap-controls { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+  .gmap-seg { display: inline-flex; border: 1px solid var(--line); background: var(--panel); }
+  .gmap-seg button { background: transparent; border: 0; color: var(--dim); font: 500 12px var(--mono);
+    letter-spacing: .08em; text-transform: uppercase; padding: 6px 11px; cursor: pointer; }
+  .gmap-seg button + button { border-left: 1px solid var(--line); }
+  .gmap-seg button:hover { color: var(--cyan); }
+  .gmap-seg button.active { background: var(--yellow); color: #08090d; font-weight: 700; }
+
+  .gmap-bar { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-height: 32px; }
+  .crumbs { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 14px; min-width: 0; }
+  .crumbs .crumb { background: none; border: 0; color: var(--cyan); cursor: pointer; padding: 2px 3px; font: 500 14px var(--body); letter-spacing: .02em; }
+  .crumbs .crumb:hover { text-decoration: underline; }
+  .crumbs .crumb-now { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
+  .crumbs .crumb-sep { color: var(--dim); }
+  .crumbs .crumb-area { font: 500 11px var(--mono); color: var(--yellow); border: 1px solid rgba(252,238,10,.4); padding: 2px 4px 2px 7px; display: inline-flex; gap: 5px; align-items: center; }
+  .crumbs .crumb-area button { background: none; border: 0; color: var(--yellow); cursor: pointer; font: 700 14px var(--mono); padding: 0 2px; line-height: 1; }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .chips[hidden] { display: none; }
+  .chips .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .chips .chip .cdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .chips .chip .cn { color: var(--dim); font-weight: 400; }
+  .chips .chip[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+  .chips .chip[aria-pressed="true"] .cn { color: var(--yellow); }
+  .gmap-tools { display: flex; gap: 5px; margin-left: auto; }
+  .gmap-tools .btn.xs { padding: 4px 9px; min-width: 30px; }
+
+  .gmap-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 9px; }
+  .gmap-body > * { min-width: 0; }
+  .gmap-stage { position: relative; min-height: 0; min-width: 0; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, rgba(25,243,255,.055), transparent 62%), var(--panel);
+    border: 1px solid var(--line); }
+  #gmapCanvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #gmapCanvas.dragging { cursor: grabbing; }
+  #gmapCanvas.pointing { cursor: pointer; }
+  .gmap-tip { position: absolute; z-index: 20; pointer-events: none; max-width: 330px;
+    background: #0b0d13; border: 1px solid var(--cyan); padding: 8px 10px; font-size: 13px; line-height: 1.4;
+    box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  .gmap-tip .tt-title { font: 600 13px var(--body); color: var(--fg); overflow-wrap: anywhere; }
+  .gmap-tip .tt-sub { font: 400 11px var(--mono); color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; }
+  .gmap-tip .tt-row { display: flex; gap: 12px; justify-content: space-between; font: 400 11px var(--mono); color: var(--dim); }
+  .gmap-tip .tt-row b { color: var(--fg); font-weight: 500; }
+  .gmap-status { position: absolute; left: 10px; bottom: 10px; z-index: 15; font: 500 11px var(--mono);
+    letter-spacing: .04em; color: var(--dim); background: rgba(11,13,19,.92); border: 1px solid var(--line);
+    padding: 5px 9px; max-width: calc(100% - 20px); }
+  .gmap-status[hidden] { display: none; }
+  .gmap-status.err { color: var(--red); border-color: rgba(255,42,82,.5); }
+  .gmap-legend { position: absolute; right: 10px; top: 10px; z-index: 10; display: flex; gap: 4px 8px;
+    flex-wrap: wrap; justify-content: flex-end; max-width: 78%; pointer-events: none;
+    font: 500 10px var(--mono); letter-spacing: .06em; color: var(--dim); }
+  .gmap-legend span { display: inline-flex; align-items: center; gap: 4px; background: rgba(11,13,19,.82); padding: 2px 5px; border: 1px solid var(--line); }
+  .gmap-legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  .gmap-side { min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+    padding: 13px 14px 18px; font-size: 15px; scrollbar-gutter: stable; }
+  .gmap-side .s-kicker { font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); display: flex; gap: 6px; align-items: center; }
+  .gmap-side .s-kicker.dim { color: var(--dim); }
+  .gmap-side .s-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .gmap-side h2 { font-size: 21px; margin: 3px 0 2px; overflow-wrap: anywhere; line-height: 1.15; }
+  .gmap-side h3.sh { font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); margin: 15px 0 5px; }
+  .gmap-side h3.sh span { color: var(--dim); letter-spacing: .04em; text-transform: none; margin-left: 4px; }
+  .s-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 4px; }
+  .s-stat { background: var(--panel-2); border: 1px solid var(--line); padding: 6px 8px; min-width: 0; }
+  .s-stat b { display: block; font: 600 18px var(--display); color: var(--fg); line-height: 1.15; overflow-wrap: anywhere; }
+  .s-stat span { font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .s-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .s-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .s-rowline { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid rgba(38,44,61,.6); }
+  .s-row { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; text-align: left;
+    background: transparent; border: 0; color: var(--fg); padding: 5px 4px; cursor: pointer; font: 500 14px var(--body); }
+  .s-row:hover { color: var(--cyan); background: var(--panel-2); }
+  .s-row .sr-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+  .s-row .sr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .s-row .sr-num { font: 400 11px var(--mono); color: var(--dim); flex: none; }
+  .s-open { flex: none; font: 500 11px var(--mono); color: var(--dim); border: 1px solid var(--line);
+    padding: 2px 5px; background: transparent; cursor: pointer; text-decoration: none; }
+  .s-open:hover { color: var(--yellow); border-color: var(--yellow); }
+  .s-note { color: var(--dim); font-size: 13px; line-height: 1.45; margin: 8px 0 0; }
+  .s-name { font: 400 12px var(--mono); color: var(--fg); overflow-wrap: anywhere; line-height: 1.45; margin: 4px 0 0; }
+  .s-key { font: 500 11px var(--mono); color: var(--cyan); overflow-wrap: anywhere; display: block; margin-top: 3px; }
+  .s-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .s-edges { width: 100%; min-width: 0; border-collapse: collapse; margin-top: 3px; font-size: 13px; table-layout: fixed; }
+  .s-edges th { text-align: right; font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); padding: 3px 3px; border-bottom: 1px solid var(--line); }
+  .s-edges th:first-child { text-align: left; }
+  .s-edges td { padding: 4px 3px; border-bottom: 1px solid rgba(38,44,61,.6); vertical-align: top; }
+  .s-edges td.n { text-align: right; font: 400 11px var(--mono); color: var(--fg); white-space: nowrap; }
+  .s-edges td.n.z { color: #4b5568; }
+  .s-edges button.edge-link { background: none; border: 0; padding: 0; color: var(--cyan); cursor: pointer; font: 500 13px var(--body); text-align: left; overflow-wrap: anywhere; }
+  .s-edges button.edge-link:hover { text-decoration: underline; }
+  .s-edges .edge-key { display: block; font: 400 10px var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+  .s-block { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 2px; }
+  .s-block.flash { animation: sflash 1.1s ease-out; }
+  @keyframes sflash { from { background: rgba(252,238,10,.16); } to { background: transparent; } }
+  .s-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .s-table td { padding: 4px 3px; border-bottom: 1px solid rgba(38,44,61,.6); }
+  .s-table td.n { text-align: right; font: 400 11px var(--mono); white-space: nowrap; }
+  .s-loading { color: var(--dim); padding: 18px 0; font: 500 12px var(--mono); letter-spacing: .08em; }
+  .s-err { border-left: 3px solid var(--red); padding-left: 10px; }
+  .s-err p { margin: 4px 0 8px; font-size: 14px; }
+  .gmap-side a.s-link { color: var(--cyan); }
+  .s-sub { font: 500 11px var(--mono); color: var(--dim); letter-spacing: .04em; margin-top: 2px; }
+
+  @media (max-width: 980px) {
+    .gmap-shell { height: auto; min-height: 0; }
+    .gmap-body { grid-template-columns: minmax(0, 1fr); }
+    .gmap-stage { height: 58vh; min-height: 340px; }
+    .gmap-side { overflow: visible; }
+    .gmap-controls { margin-left: 0; }
+  }
+  @media (max-width: 560px) {
+    .gmap-title h1 { font-size: 22px; }
+    .gmap-search-wrap { order: 4; flex-basis: 100%; max-width: none; }
+    .gmap-tools { margin-left: 0; }
+    .gmap-stage { height: 54vh; min-height: 300px; }
+  }
+</style>
+</head>
+<body class="gmap-page">
+<div class="navstack">
+<div class="bar"><div class="wrap">
+  <span><span class="dot"></span><b>EDGEMODDERS</b> / CYBERPUNK 2077 / AI-FIRST MODDING</span>
+  <nav aria-label="Primary navigation">
+    <a href="https://edgemodders.ai/wiki/first-hour.html">Get started</a>
+    <a href="https://edgemodders.ai/#community">About</a>
+    <a href="https://edgemodders.ai/#why">Why</a>
+    <a href="https://edgemodders.ai/#loop">The loop</a>
+    <a href="https://edgemodders.ai/#tools">Tools</a>
+    <a href="https://edgemodders.ai/#principles">Principles</a>
+    <a href="https://edgemodders.ai/platform.html">Platform</a>
+    <a href="https://edgemodders.ai/wiki/">Wiki</a>
+    <a href="https://edgemodders.ai/#join">Join</a>
+    <a href="/#/">Database</a>
+  </nav>
+</div></div>
+<div class="bar bar2"><div class="wrap">
+  <nav id="hudNav" aria-label="Database sections">
+    <a href="/#/">Overview</a>
+    <a href="/#/search">Files</a>
+    <a href="/#/scenes">Scenes</a>
+    <a href="/#/world">World</a>
+    <a href="/#/quests">Quests</a>
+    <a href="/#/records">Records</a>
+    <a href="/#/library">Library</a>
+    <a href="/docs.html">Documentation</a>
+    <a href="/graph" aria-current="page">Graph</a>
+    <a href="/heatmap">Heatmap</a>
+  </nav>
+  <a class="console-link" href="/console">Console <span aria-hidden="true">↗</span></a>
+</div></div>
+</div>
+
+<main class="gmap-shell" id="gmapShell">
+  <div class="gmap-head">
+    <div class="gmap-title">
+      <span class="kicker">EDGEdb / Graph</span>
+      <h1 id="gmapHeading">Database map</h1>
+    </div>
+    <div class="gmap-search-wrap" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+      <input id="gmapSearch" type="text" inputmode="search" placeholder="Search files, families, tables — or paste a depot: key" aria-label="Search the graph" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="gmapResults" aria-autocomplete="list">
+      <kbd aria-hidden="true">/</kbd>
+      <div class="gmap-results" id="gmapResults" role="listbox" hidden></div>
+    </div>
+    <div class="gmap-controls">
+      <div class="gmap-seg" role="group" aria-label="Catalog build">
+        <button type="button" data-cat="stock251" class="active" title="Game build 2.51">2.51</button>
+        <button type="button" data-cat="stock25" title="Game build 2.5">2.5</button>
+      </div>
+      <div class="gmap-seg" role="tablist" aria-label="Graph layer">
+        <button type="button" role="tab" data-tab="files" class="active" aria-selected="true">Files</button>
+        <button type="button" role="tab" data-tab="data" aria-selected="false">Data</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="gmap-bar">
+    <nav class="crumbs" id="gmapCrumbs" aria-label="Breadcrumb"></nav>
+    <div class="chips" id="gmapChips" role="group" aria-label="Link type filter"></div>
+    <div class="gmap-tools">
+      <button type="button" class="btn ghost xs" id="gmapBack" title="Go up one level">← Back</button>
+      <button type="button" class="btn ghost xs" id="gmapFit" title="Fit the drawing to the window">Fit</button>
+      <button type="button" class="btn ghost xs" id="gmapZoomOut" aria-label="Zoom out">−</button>
+      <button type="button" class="btn ghost xs" id="gmapZoomIn" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+
+  <div class="gmap-body">
+    <div class="gmap-stage" id="gmapStage">
+      <canvas id="gmapCanvas" role="img" aria-label="Database graph drawing"></canvas>
+      <div class="gmap-legend" id="gmapLegend" aria-hidden="true"></div>
+      <div class="gmap-tip" id="gmapTip" hidden></div>
+      <div class="gmap-status" id="gmapStatus" role="status" aria-live="polite">Loading map…</div>
+    </div>
+    <aside class="gmap-side" id="gmapSide" aria-label="Graph details"></aside>
+  </div>
+</main>
+
+<noscript>
+  <div class="noscript">The graph needs JavaScript. The <a href="/console">query console</a>, the <a href="/heatmap">heatmap</a> and the JSON API remain available without it.</div>
+</noscript>
+<script src="/graph.js" defer></script>
+</body>
+</html>

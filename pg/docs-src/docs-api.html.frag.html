@@ -1,0 +1,156 @@
+<!-- title: API reference -->
+<!-- lead: Every endpoint, its parameters, and real responses. All endpoints are GET unless noted; every list endpoint takes limit (default 25, max 1000) and offset; everything is read-only. -->
+
+<section id="shape">
+<h2>Response shape and errors</h2>
+<p>All responses are JSON. List endpoints return <code>total</code>, <code>limit</code>, <code>offset</code> and their rows. Errors are JSON too:</p>
+<pre>{ "error": "provide src= or dst= (depot: key)" }        // 400 — missing required parameter
+{ "error": "no such route", "path": "/api/nope" }        // 404 — unknown endpoint
+{ "error": "unknown table …" }                            // 404 — unknown table</pre>
+<p>One honest special case: <code>GET /api/key/&lt;unknown key&gt;</code> answers <b>200</b> with <code>{ "key": …, "sections": [] }</code> — an empty dossier <i>is</i> the answer for a key the catalogue never saw.</p>
+</section>
+
+<section id="health">
+<h2>Health and catalogs</h2>
+<pre>GET /health
+→ { "ok": true, "catalogs": 2 }
+
+GET /api/catalogs
+→ { "catalogs": [ { "catalog": "stock25", "build": "3.0.5813403", "snapshot": "5a06…",
+                    "edge_count": "5044207", "imported_at": "2026-12-22T09:11:07.876Z" },
+                  { "catalog": "stock251", "build": "3.0.5832351", "snapshot": "207a…",
+                    "edge_count": "5045615", "imported_at": "2026-12-22T09:05:30.645Z" } ] }
+
+GET /api/stats
+→ { "stats": [ { "table": "classifications", "catalog": "stock251", "rows": 27554 },
+               { "table": "edges", "catalog": "stock25", "rows": 5044207 }, … ] }</pre>
+<p><code>/api/stats</code> counts are cached for five minutes (the raw COUNT over the ten-million-row edges table costs ~1.3s).</p>
+</section>
+
+<section id="search">
+<h2>Search — one call, everything</h2>
+<pre>GET /api/search?q=katana&amp;per=2&amp;deep=1</pre>
+<table class="data">
+<tr><th>Parameter</th><th>Meaning</th></tr>
+<tr><td><code>q</code></td><td>Required, min 2 chars. Spaces, underscores, hyphens and CamelCase are equivalent; word order does not matter.</td></tr>
+<tr><td><code>per</code></td><td>Rows per section (default 25, max 100).</td></tr>
+<tr><td><code>deep</code></td><td><code>1</code> also searches explanation and document body text.</td></tr>
+</table>
+<pre>{ "sections": [ {
+    "section": "scripts",
+    "rows": [
+      { "tbl": "literal", "name": "AttachmentSlots.ItemSlotKatana", "kind": "tweak", "owner": "132052945405" },
+      { "tbl": "literal", "name": "BaseStatusEffect.Katana_Saburo_Bleeding", "kind": "tweak", "owner": "171390076503" } ] },
+    /* …sections for names, records, labels, materials, classifications, scenes,
+       world_sectors, quest_resources, documents… each only when it has hits */ ] }</pre>
+</section>
+
+<section id="key">
+<h2>The key dossier</h2>
+<pre>GET /api/key/depot:1164264129946892368?catalog=stock251</pre>
+<p>Returns <code>{ "key", "catalog", "sections": [ … ] }</code>. Each section is <code>{ "section": "…", "rows": […] }</code> and only appears when it has rows: <code>names</code> (readable paths per catalog), <code>copies</code>/<code>providers</code> (stored copies with digests), <code>edges_in</code> / <code>edges_out</code> (the graph both ways, with the archive entry and position as provenance), <code>classification</code> (the explanation row with full evidence), scene/sector/quest <b>uses</b>, <b>repair</b> and <b>preview</b> sections where studies produced them. An unknown key returns 200 with <code>sections: []</code>. Full walkthrough in <a href="/docs-keys.html">Keys &amp; links</a>.</p>
+</section>
+
+<section id="classifications">
+<h2>Explanation rows</h2>
+<pre>GET /api/classifications?kind=mesh&amp;q=pants&amp;limit=2
+→ { "total": 507, "limit": 2, "offset": 0,
+    "classifications": [ { "key": "…", "review": "explained", "kind": "mesh",
+                           "data_type": "resource", "explanation": "…", "path": "…" }, … ] }
+
+GET /api/classifications/depot:1164264129946892368
+→ { "key": …, "review": "explained", "kind": "mesh", "explanation": "…",
+    "evidence": { … full evidence object: path, field, owner, flags, groups,
+                  studies, cohorts, slots, fields … } }</pre>
+<table class="data">
+<tr><th>Filter</th><th>Meaning</th></tr>
+<tr><td><code>review</code></td><td><code>priority</code> | <code>mixed</code> | <code>unexplained</code> | <code>explained</code></td></tr>
+<tr><td><code>kind</code></td><td>File kind: <code>mesh</code>, <code>xbm</code>, <code>anims</code>, <code>json</code>, <code>ent</code>, <code>app</code>, …</td></tr>
+<tr><td><code>q</code></td><td>Searches key, path and explanation text.</td></tr>
+</table>
+</section>
+
+<section id="catalogue">
+<h2>The raw catalogue tables</h2>
+<pre>GET /api/names?q=l1_pants&amp;limit=3
+GET /api/providers?q=depot:1164264129946892368&amp;limit=2
+GET /api/inspections?q=depot:1164264129946892368&amp;limit=2
+GET /api/edges?src=depot:1164264129946892368&amp;limit=2
+GET /api/edges?dst=depot:1164264129946892368&amp;limit=2
+GET /api/sources</pre>
+<ul>
+<li><code>/api/names</code> — readable paths per key. Search <code>q</code> matches name fragments.</li>
+<li><code>/api/providers</code> — which archive holds which key: <code>{ "k", "sid", "ordinal", "digest", "stored_size", … }</code>.</li>
+<li><code>/api/inspections</code> — decoded status/kind/version/flags per stored copy.</li>
+<li><code>/api/edges</code> — <b>requires</b> <code>src=</code> or <code>dst=</code> (a depot key). Returns the link rows with <code>sid</code>/<code>ordinal</code>/<code>pos</code>/<code>label</code>/<code>verb</code>.</li>
+<li><code>/api/sources</code> — the 114 source archives with sizes and header hashes.</li>
+</ul>
+</section>
+
+<section id="decoded">
+<h2>Decoded resources</h2>
+<pre>GET /api/scenes?path=mq305&amp;limit=2          → { "total": 49, "scenes": [ { "sid", "ordinal", "k", "path", "chunks", … } ] }
+GET /api/scenes/key/depot:72129837201019094 → one scene with its chunks and lines
+GET /api/world/sectors?category=Exterior&amp;limit=2 → { "sectors": [ { "k", "path", "chunks", "category", … } ] }
+GET /api/world/sector/depot:1849146132422069980 → descriptors, grid cells, variant samples
+GET /api/quests/resources?path=sq&amp;limit=2   → { "resources": [ { "k", "path", "root", "chunks", "graphs", … } ] }
+GET /api/quests/target/depot:…              → which quest nodes target this key</pre>
+</section>
+
+<section id="tables">
+<h2>Any table, with filters</h2>
+<pre>GET /api/tables
+→ { "tables": [ { "schema": "public", "table": "edb_classifications", "rows": 27554,
+                  "group": "core", "description": "…" }, … 343 rows … ] }
+
+GET /api/table/public/edb_names?like_name=katana&amp;limit=3&amp;cols=name,key,catalog
+→ { "schema": "public", "table": "edb_names",
+    "columns": ["catalog","k","name","origin"], "availableColumns": [...],
+    "textColumns": [...], "total": 1195, "totalIsEstimate": …,
+    "rows": [ … ] }</pre>
+<table class="data">
+<tr><th>Parameter</th><th>Meaning</th></tr>
+<tr><td><code>eq_&lt;col&gt;=v</code></td><td>Exact filter; repeatable across columns.</td></tr>
+<tr><td><code>like_&lt;col&gt;=t</code></td><td>Substring filter; repeatable.</td></tr>
+<tr><td><code>cols=a,b,c</code></td><td>Return only these columns.</td></tr>
+<tr><td><code>order=&lt;col&gt;</code> / <code>order=-&lt;col&gt;</code></td><td>Sort ascending / descending.</td></tr>
+<tr><td><code>limit</code>, <code>offset</code></td><td>Paging (default 25, max 1000).</td></tr>
+<tr><td><code>catalog=stock25</code></td><td>Read the other build where the table carries both.</td></tr>
+</table>
+<p><code>totalIsEstimate</code> flags counts taken from the PostgreSQL planner on very large tables — exact counts over ten million rows are too slow to run per request.</p>
+</section>
+
+<section id="graph">
+<h2>Graph and path</h2>
+<pre>GET /api/graph/map?catalog=stock251    → 13 file-type families, their file counts and real link counts between them
+GET /api/graph/class/meshes?area=…     → top 240 files by links, folder areas, in/out family links
+GET /api/graph/file/depot:…            → one key: copies, explanation, top 12 files it loads and that load it
+GET /api/graph/depot:…&amp;depth=1        → the dependency graph around one key (nodes + edges)
+GET /api/path?a=depot:…&amp;b=depot:…      → the shortest reference path between two keys</pre>
+<p>The first three power the <a href="/graph">Graph page</a> (level 0 map, level 1 family, level 2 file); map and class payloads are cached in the API process for 15 minutes, so only the first call after a restart waits (~15 s for the map). <code>/api/graph/depot:…</code> and <code>/api/path</code> power the dossier's graph view; depth beyond 1 gets expensive quickly — keep it small.</p>
+</section>
+
+<section id="structures">
+<h2>Structure dumps</h2>
+<pre>GET /api/structures                       → every s_* schema: tables, rows, bytes, source file
+GET /api/structures/s_materials           → the tables in one schema
+GET /api/structures/s_materials/material?limit=5 → rows from one structure table</pre>
+</section>
+
+<section id="sql">
+<h2>SQL — when filters are not enough</h2>
+<pre>POST /api/sql
+{ "sql": "SELECT kind, count(*) AS rows FROM edb_classifications GROUP BY kind ORDER BY count(*) DESC LIMIT 8" }
+→ { "columns": ["kind", "rows"],
+    "rows": [ { "kind": "anims", "rows": "17520" }, { "kind": "json", "rows": "5460" },
+              { "kind": "xbm", "rows": "1577" },  { "kind": "prefab", "rows": "710" },
+              { "kind": "mesh", "rows": "507" },  { "kind": "origin", "rows": "316" },
+              { "kind": "mlsetup", "rows": "200" }, … ] }</pre>
+<p>Only <code>SELECT</code> or <code>WITH</code> statements run, inside a read-only transaction. Anything else is rejected with 400. The <a href="/console">Console</a> page is this endpoint with a UI.</p>
+</section>
+
+<section id="preview">
+<h2>Previews</h2>
+<pre>GET /api/preview/depot:… → a server-side decode preview for supported formats (textures, and more over time)</pre>
+<p>404 when the format has no previewer. The explorer renders these inline in dossiers and the table drawer.</p>
+</section>

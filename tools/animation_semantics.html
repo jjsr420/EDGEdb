@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>EDGEdb | Motion selection</title>
+<style>/*HUD*/
+body{max-width:1510px;margin:auto;padding:0 3vw 40px;overflow-wrap:anywhere}
+header,nav,.bar,.links,.stats{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.stats{gap:2px;margin:0 0 22px}
+.stats div{flex:1;min-width:140px;background:var(--panel);clip-path:var(--notch);padding:10px 17px;color:var(--label)}
+.stats b{display:block;font:700 24px var(--display);color:var(--yellow)}
+header a{margin-right:auto}
+button,select,input{padding:7px 14px;background:var(--panel);color:var(--fg);border:1px solid var(--edge)}
+button:hover:enabled,button:focus-visible{color:var(--cyan);border-color:var(--cyan)}
+button:disabled{color:var(--dim)}
+button[aria-pressed=true]{color:var(--yellow);border-color:var(--yellow);background:var(--warn-bg)}
+input{flex:1;min-width:160px}
+.bar{margin:12px 0}
+main{display:grid;grid-template-columns:minmax(255px,32%) 1fr;gap:16px;align-items:start}
+aside,article{min-width:0}
+article{background:var(--panel);padding:clamp(14px,2vw,30px);border-top:2px solid var(--cyan)}
+h2{margin:6px 0 10px;text-transform:none}
+h3{margin:23px 0 8px;padding-top:10px;border-top:1px solid var(--edge);font-size:18px;color:var(--yellow)}
+p{margin:5px 0 8px}
+code,small,.links a{font:500 13px/1.65 var(--mono)}
+#list button{display:block;width:100%;text-align:left;margin:0 0 5px;padding:10px 12px}
+small{color:var(--label);display:block}
+#list small{font-size:11px}
+#list b{line-height:1.12;display:block;margin-bottom:4px}
+.links a{background:var(--accent-bg);padding:5px 10px}
+.line{border-left:2px solid var(--edge);padding:4px 10px;margin:8px 0;background:var(--panel-2)}
+#total{margin-right:auto}
+summary{margin:8px 0}
+#tip{color:var(--label)}
+@media(max-width:810px){main{grid-template-columns:1fr}#list{max-height:245px;overflow:auto}.bar input{flex-basis:100%}.stats div{min-width:44%;padding:9px}select{max-width:100%}}
+</style>
+<header class=hud-top><span class=edge-brand><b>EDGE</b>core</span><a href="Phase3.html">← Phase 3</a>
+<span class=status><i class=edge-dot></i> Offline evidence</span><select id=build aria-label="Stock game build"><option value=stock251>Stock 2.51</option><option value=stock25>Stock 2.5</option></select></header>
+<section class=hud-hero><div class=hud-label>Phase 03 / Animation</div><h1>Motion <span>selection</span></h1>
+<p>Compare the motion choices stored for each rig. Trace a clip back to its animation set, the object that names it and a matching point in the world.</p></section>
+<section class=stats id=stats></section>
+<nav id=tabs aria-label="Evidence type"></nav>
+<div class=bar><input type=search id=q placeholder="Search names, paths, variables or depot IDs" aria-label="Search evidence">
+<select id=scope aria-label="Filter motion pairs"><option value="">All motion pairs</option><option value=rivals>Competing sets</option><option value=spatial>Navigation match</option><option value=override>Authored override</option><option value=work>Workspot priority varies</option><option value=unlisted>Never listed on the rig</option><option value=missing>Unlisted without gate match</option></select>
+<button id=save class=hud-action>Export matches ↓ JSON</button></div>
+<p id=tip></p>
+<main><aside><div class=bar><small id=total aria-live=polite></small><button id=prev aria-label="Previous page">←</button><button id=next aria-label="Next page">→</button></div><div id=list></div></aside>
+<article id=detail></article></main>
+<p>Source links open the local EDGEdb explorer on port 8765. The reader and exports work from disk. Runtime selection and priority remain unverified.</p>
+<script type=application/json id=data>/*DATA*/</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),db=JSON.parse($('data').textContent),hash=new URLSearchParams(location.hash.slice(1))
+const fmt=n=>n.toLocaleString('en-US'), e=x=>String(x??'omitted').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const file=x=>x?.split('\\').pop(),sum=o=>Object.values(o).reduce((a,b)=>a+b,0)
+const tabs={pairs:'Motion pairs',wrappers:'Variables',gaps:'Rig gaps',authored:'Authored objects',nav:'Navigation gaps'}
+let tab=Object.hasOwn(tabs,hash.get('tab'))?hash.get('tab'):'pairs',d,rows,index=0
+$('build').value=hash.get('catalog')==='stock25'?'stock25':'stock251'
+$('q').value=hash.get('q')||''
+$('scope').value=hash.get('scope')||''
+const jump=(title,r,group,entry)=>{
+ const fields={catalog:$('build').value,key:r.key,sid:r.sid,ordinal:r.ordinal,structure:1,structureSnapshot:d.snapshot}
+ if(group)Object.assign(fields,{structureView:'structureWorld',worldGroup:group,worldEntry:entry,worldOffset:Math.floor(entry/40)*40})
+ else {fields.chunk=r.chunk;if(Number.isInteger(r.offset))fields.byteOffset=r.offset}
+ return '<a target=_blank rel=noreferrer href="http://127.0.0.1:8765/#'+e(new URLSearchParams(fields))+'">'+e(title)+' ↗</a>'
+}
+const section=(title,body)=>body?'<h3>'+e(title)+'</h3>'+body:''
+const card=body=>'<div class=line>'+body+'</div>'
+const meta=x=>'<small>'+e(x)+'</small>'
+const priorities=p=>new Set(p.workspots.filter(w=>w.overrideMatch&&w.priority!=null).map(w=>w.priority))
+const filters={rivals:p=>p.coexisting.length,spatial:p=>p.spatialPositions,override:p=>p.authored.some(a=>a.source==='overrides'),work:p=>priorities(p).size>1,unlisted:p=>p.unlistedEverywhere,missing:p=>p.unlistedEverywhere&&!p.authored.length}
+function fields(label){
+ const g=d.fields[label]
+ return g?'<details><summary>Exact name matches across other resources ('+fmt(sum(g.hits))+')</summary>Names can also belong to unrelated fields.'+Object.entries(g.hits).map(([k,n])=>card(jump(k,g.examples[k])+' × '+fmt(n)+meta(g.examples[k].name))).join('')+'</details>':''
+}
+function motion(p){
+ const src=p.sourceEntries[0],body=p.bodyExample,nav=p.navExample
+ let out='<div class=hud-label>Pair '+p.pair+' / '+e(Object.keys(p.clipTypes).join(' + '))+'</div><h2>'+e(p.animation)+'</h2>'+meta(p.setName)+meta(p.rigs.join(' • '))+
+ '<p>'+fmt(p.matchingClips)+' compiled clips use this set. '+fmt(p.spatial.sameNodeRivalPoints||0)+' of '+fmt(sum(p.nodeTypes))+' point references share a node with another set for this name and rig.</p>'+
+ '<div class=links>'+jump('Animation',{...src,key:p.set,offset:null})+jump('Compiled clip',p.example,'clips',p.example.clip)+(body?jump('Body list',body,'rigs',body.entries[0].index):'')+'</div>'
+ if(p.coexisting.length){
+  const seq=d.clipOrders.filter(g=>g.ids.includes(p.pair))
+  out+=section('Coexisting choices',p.coexisting.map(i=>card('<button data-pair="'+i+'">View pair '+i+'</button> '+e(file(d.rows[i].setName)))).join('')+
+  '<p>Clip order by pair ID and number of files. A stored position alone cannot establish priority.</p>'+seq.flatMap(g=>g.permutations.map(v=>meta(v.order.join(' → ')+'    × '+fmt(v.copies)))).join(''))
+ }
+ out+=section('Rig evidence',p.unlistedEverywhere?'No matching rig and set entry in any local compiled body list.':fmt(p.localRoles.listed)+' clips have a matching local rig entry. '+fmt(p.localRoles.unlisted||0)+' do not.'+
+ (p.overrideVariables.length?'<p>Override variables • '+e(p.overrideVariables.map(a=>a.join(' + ')).join(' / '))+'</p>':''))
+ out+=section('Authored gates',p.authored.map(a=>card(jump(a.path,a)+' / '+jump(a.source,{...a,offset:a.setOffset})+' '+e(a.variables.join(' + '))+meta(a.name))).join(''))
+ if(p.differentAuthoredSets?.length)out+=section('Same gate name and rig, different set','These entries point to a different animation set.'+p.differentAuthoredSets.map(g=>card(jump(file(g.name),g)+meta(g.setName))).join(''))
+ if(nav)out+=section('Navigation match',fmt(p.spatialPositions)+' distinct positions match the gate name, set and rig on a compiled node. The example below matches all three raw XYZ values.'+meta(nav.source.bits.join(' / '))+'<div class=links>'+jump('Navigation source',nav.source)+jump('Compiled node',nav.node,'smart',nav.node.index)+'</div>')
+ if(p.workspots.length)out+=section('Workspot assignments','These priorities belong to workspots that use the same rig and set. The engine may treat smart objects differently.'+p.workspots.map(w=>card(jump('Priority '+(w.priority??'omitted'),w)+' / '+e(w.variables.join(' + ')||'No variables')+' × '+fmt(w.matches)+(w.overrideMatch?' • Exact override list':'')+meta(w.name))).join(''))
+ const t=p.timeline
+ out+=section('Source timing',e(t.duration)+' seconds • '+t.events.length+' linked events'+t.events.map(v=>meta('Frame '+(v.frame??'omitted')+' • '+(v.name||v.type)+(v.duration?' • '+v.duration+' frames':''))).join(''))
+ return out+fields(p.animation)
+}
+function gates(g){
+ return '<h2>'+e(file(g.name))+'</h2>'+meta(g.name)+meta('Source '+g.sid+' / '+g.ordinal)+
+ section('Named gates',g.gates.map(a=>card(jump(a.path,{...g,chunk:0,offset:a.offset})+' • '+e(a.animationName))).join(''))+
+ section('Rig and set assignments',g.bodies.map(b=>card(jump(b.rig,{...g,chunk:0,offset:b.offset})+
+ [...(b.sets||[]),...(b.overrides||[])].map(s=>'<p>'+jump(file(s.name)||s.target,{...g,chunk:0,offset:s.offset})+
+ (s.variables?' • '+e(s.variables.join(' + ')):'')+'</p>'+
+ (s.providers.length?s.providers.map(x=>jump(x.entries+' animations',x)+meta(x.gateHits.length+' exact gate names • '+(x.gateHits.join(', ')||'none'))).join(''):'No decoded animation set provider.')).join(''))).join('')||'No body definitions stored.')
+}
+function detail(r){
+ if(tab==='pairs')return motion(r)
+ if(tab==='authored')return gates(r)
+ if(tab==='wrappers')return '<h2>'+e(r.variable)+'</h2>'+r.checks.length+' stored transition checks. An omitted flag has no assumed value here.'+r.checks.map(c=>card(jump('checkIfWrapperIsSet = '+(c.checkIfWrapperIsSet??'omitted'),c)+meta(c.name+' • chunk '+c.chunk)+c.parents.map(p=>jump(p.field,{...c,...p})).join(' '))).join('')+fields(r.variable)
+ if(tab==='gaps')return '<h2>'+e(file(r.name))+'</h2>'+meta(r.name)+section('Rig',e(r.rigName||r.rig||'No rig field')+meta(r.rig||'')+jump('Animation set',{...r,chunk:0,offset:r.rigOffset}))+section('Source animations',r.animations.length+' entries • '+r.users+' header references to this set'+r.animations.map(a=>card(jump(a.name,{...r,chunk:a.chunk,offset:null}))).join(''))
+ return '<h2>'+e(file(r.name))+'</h2>'+meta(r.name)+meta(r.bits.join(' / '))+'<p>'+e(reason(r))+'</p><div class=links>'+jump('Navigation source',r)+(r.node?jump('Compiled node',r.node,'smart',r.node.index):'')+'</div>'+
+ section('Same rig with another set',r.sameRigPairs.map(i=>card('<button data-pair="'+i+'">View pair '+i+'</button> '+e(d.rows[i].animation)+meta(d.rows[i].setName))).join(''))+
+ section('Authored source',d.authored.filter(g=>g.key===r.authored).map(gates).join(''))
+}
+function reason(r){return ({sourceMismatch:'The name matches, but the same rig and set could not be established.',missingPosition:'No compiled node at this position.',gateNameMismatch:'No matching gate name at this position.'})[r.reason]}
+function draw(){
+ let start=Math.floor(index/10)*10
+ const item=(r,i)=>'<button data-index="'+i+'" aria-pressed="'+(i===index)+'"><b>'+e(tab==='pairs'?r.animation:tab==='wrappers'?r.variable:file(r.name))+'</b>'+meta(tab==='pairs'?'#'+r.pair+' • '+file(r.setName):tab==='wrappers'?r.checks.length+' transition checks':tab==='gaps'?r.animations.length+' entries • '+(r.rig?'Missing target':'Omitted rig'):tab==='authored'?r.gates.length+' gates • '+r.bodies.length+' bodies':r.bits.join(' / '))+'</button>'
+ $('total').textContent=rows.length?(start+1)+'–'+Math.min(start+10,rows.length)+' of '+rows.length:'No matches'
+ $('prev').disabled=start===0;$('next').disabled=start+10>=rows.length;$('save').disabled=!rows.length
+ $('list').innerHTML=rows.slice(start,start+10).map((r,i)=>item(r,start+i)).join('')
+ $('detail').innerHTML=rows.length?detail(rows[index]):'No matches. Clear the search or change the filter.'
+ const state=new URLSearchParams({catalog:$('build').value,tab,q:$('q').value,scope:$('scope').value,index})
+ history.replaceState(null,'','#'+state)
+}
+function refresh(selected=0){
+ d=db.catalogs[$('build').value]
+ const c=d.counts
+ $('stats').innerHTML=[[c.clips,'Compiled clips'],[c.competingGroups,'Competing groups'],[c.orderChanges,'Groups changing order'],[c.pairsWithPriorityHint,'Pairs with priority clues']].map(([n,t])=>'<div><b>'+fmt(n)+'</b>'+t+'</div>').join('')
+ $('tabs').innerHTML=Object.entries(tabs).map(([id,t])=>'<button aria-pressed="'+(id===tab)+'" data-tab="'+id+'">'+t+'</button>').join('')
+ $('scope').hidden=tab!=='pairs'
+ $('tip').textContent=({pairs:'Each pair combines one animation name and one set. Compare alternatives on the same skeleton.',wrappers:'Only three of the 19 override names occur in explicit wrapper transition tests.',gaps:'Seven populated sets have unresolved rig targets. The remaining sets shown here are empty.',authored:'Check exact gate names against each source set. Five Oda definitions have no matches. The drone base set has no decoded provider.',nav:'All 155 Oda jump positions share a name and rig with the compiled node. The compiled animation set differs.'})[tab]
+ const source=tab==='pairs'?d.rows:tab==='wrappers'?d.variables.map(variable=>({variable,checks:d.transitions[variable]||[],evidence:d.fields[variable]})):tab==='gaps'?d.rigGaps:tab==='authored'?d.authored:d.unsupportedNavigationLinks
+ const query=$('q').value.trim().toLowerCase()
+ const keep=tab==='pairs'&&filters[$('scope').value]
+ rows=source.filter(r=>(!keep||keep(r))&&(!query||JSON.stringify(r).toLowerCase().includes(query)))
+ index=Number.isSafeInteger(selected)&&selected>=0&&selected<rows.length?selected:0
+ draw()
+}
+$('build').onchange=()=>refresh(index)
+$('scope').onchange=$('q').oninput=()=>refresh()
+$('tabs').onclick=ev=>{if(ev.target.dataset.tab){tab=ev.target.dataset.tab;$('q').value='';$('scope').value='';refresh()}}
+$('list').onclick=ev=>{const button=ev.target.closest('button');if(button){index=+button.dataset.index;draw();if(innerWidth<=810)$('detail').scrollIntoView()}}
+$('detail').onclick=ev=>{if(ev.target.dataset.pair){tab='pairs';$('scope').value='';$('q').value='';refresh(+ev.target.dataset.pair)}}
+$('prev').onclick=()=>{index=(Math.floor(index/10)-1)*10;draw();$('list').scrollTop=0}
+$('next').onclick=()=>{index=(Math.floor(index/10)+1)*10;draw();$('list').scrollTop=0}
+$('save').onclick=()=>{
+ const catalog=$('build').value
+ const payload={catalog,snapshot:d.snapshot,generation:db.generation,version:db.version,tab,query:$('q').value,scope:$('scope').value,rows}
+ if(tab==='nav'){
+   payload.authored=d.authored.filter(g=>rows.some(r=>r.authored===g.key))
+   payload.pairs=d.rows.filter(p=>rows.some(r=>r.sameRigPairs.includes(p.pair)))
+ }
+ if(tab==='pairs'){const ids=new Set(rows.map(p=>p.pair));payload.clipOrders=d.clipOrders.filter(g=>g.ids.some(i=>ids.has(i)))}
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+ a.download='animation-'+catalog+'-'+tab+'.json'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+refresh(Number(hash.get('index')||0))
+</script></html>

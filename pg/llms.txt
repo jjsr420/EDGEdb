@@ -1,0 +1,47 @@
+# EDGEdb — Cyberpunk 2077 shipped-file database
+
+EDGEdb is a read-only PostgreSQL catalogue of the shipped Cyberpunk 2077 files (stock 2.51 and 2.5), decoded from the game's archives: every stored copy of every file, import links between them, TweakDB records and labels, script symbols, materials, decoded scenes, world sectors, quest resources, and an explanation row for every key the files ask for that is absent from the build — with the evidence found for it.
+
+Nothing here claims runtime behaviour. Counts describe files on disk.
+
+- Web explorer: `GET /` (human UI over the same data)
+- Graph map: `GET /graph` (file-type map → one family → one file; a Data tab shows the core tables and their joins)
+- Heatmap: `GET /heatmap` (treemap of every table)
+- Query console: `GET /console` (SQL console in the browser)
+- This file: `GET /llms.txt`
+- Machine-readable API spec: `GET /openapi.json`
+
+## How to query
+
+All endpoints are GET unless noted, return JSON, and take `limit` (default 25, max 1000) and `offset` for paging. Filter parameters arrive as query strings. Two catalogs exist: `stock251` (2.51, default) and `stock25` (2.5); pass `catalog=` where supported.
+
+- `GET /health` — liveness and catalog list.
+- `GET /api/catalogs` — the two catalogs with build and snapshot.
+- `GET /api/stats` — live row counts per table per catalog.
+- `GET /api/search?q=katana` — one search across names, records, labels, script symbols, materials, explanation rows, scenes, world sectors, quest resources and documents. Grouped sections; `per=` rows per section.
+- `GET /api/key/{key}` — full dossier for one depot key (e.g. `depot:1164264129946892368` or `tdb:0`): stored copies, import links both directions, explanation row with evidence, uses in scenes/sectors/quests, dependency graph.
+- `GET /api/classifications?review=explained&kind=mesh&q=…` — explanation rows: one per key the files mention that is absent, with review state, kind, path and explanation text.
+- `GET /api/classifications/{key}` — one explanation row with full evidence JSON.
+- `GET /api/names?q=…` / `GET /api/edges?q=…` / `GET /api/inspections?q=…` / `GET /api/providers?q=…` / `GET /api/sources` — the raw catalogue tables.
+- `GET /api/scenes?path=…` and `GET /api/scenes/key/{k}` — decoded conversations and cutscenes.
+- `GET /api/world/sectors?path=…&category=…` and `GET /api/world/sector/{k}` — city streaming sectors.
+- `GET /api/quests/resources?path=…` and `GET /api/quests/target/{key}` — quest phase graphs.
+- `GET /api/tables` — every table with group, description and row count.
+- `GET /api/table/{schema}/{table}?eq_<col>=v&like_<col>=text&cols=a,b&order=-<col>` — read any table with exact and substring filters, column selection and ordering.
+- `GET /api/graph/map?catalog=stock251` — whole-database file-type map: 13 families, file counts and real link counts between them (links, loads, embeds, container, other).
+- `GET /api/graph/class/{family}?catalog=&area=` — one family: top 240 files by links, folder areas, links among them and the family-level in/out links.
+- `GET /api/graph/file/{key}?catalog=` — one key: copies, explanation and the top 12 files it loads and that load it, with link-type counts.
+- `GET /api/graph/{key}` — dependency graph around one key.
+- `GET /api/heatmap` — every table with planner row estimate and on-disk size.
+- `GET /api/path?a=…&b=…` — shortest reference path between two keys.
+- `GET /api/structures`, `/api/structures/{schema}`, `/api/structures/{schema}/{table}` — raw structure-dump schemas and rows.
+- `GET /api/preview/{key}` — decode previews for supported resources.
+- `POST /api/sql` — body `{"sql": "SELECT ..."}`. Only SELECT or WITH runs, inside a read-only transaction. For anything filters cannot express: joins, aggregates, pattern matching.
+
+## For AI assistants
+
+An MCP server wraps this API; connect it with EDGEDB_API_URL set to this API's address.
+
+Tools: `edgedb_search`, `edgedb_key`, `edgedb_classifications`, `edgedb_classification`, `edgedb_tables`, `edgedb_table`, `edgedb_sql`, `edgedb_scenes`, `edgedb_sectors`, `edgedb_quests`. Point it at a remote API with `EDGEDB_API_URL`.
+
+Prefer `edgedb_search` or filters over full scans: the catalogue holds tens of millions of rows. Always pass `limit`.

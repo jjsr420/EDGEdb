@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EDGEdb | Equipment selection</title>
+<style>
+/*HUD*/
+main{width:min(1450px,94%);margin:auto;padding-bottom:4rem}
+#stats,.panes{display:grid;gap:12px;grid-template-columns:repeat(4,1fr);margin:14px 0}#stats div,aside,article{min-width:0;padding:18px;border:1px solid var(--line);background:var(--panel);overflow-wrap:anywhere}
+#stats div{border-top:2px solid var(--cyan);clip-path:var(--notch)}#stats b{display:block;color:var(--yellow);font:700 28px var(--display)}
+.panes{grid-template-columns:minmax(310px,30%) minmax(0,1fr)}
+nav,.bar,.path{display:flex;align-items:center;gap:9px;flex-wrap:wrap}select,input,button{max-width:100%;padding:6px 11px}input{flex:1;min-width:min(240px,100%)}
+button{color:var(--label);background:var(--panel-2);border:1px solid var(--edge)}
+button:disabled{opacity:.5}button:hover{border-color:var(--yellow)}#list{max-height:75vh;overflow:auto;margin-top:12px}
+#list button{display:block;width:100%;text-align:left;margin:4px 0;border-left:3px solid var(--edge);line-height:1.2;padding:10px;font-size:17px}
+#list .on{background:var(--selected);border-left-color:var(--yellow);color:var(--yellow)}
+small,code,a{font:400 12px/1.6 var(--mono);overflow-wrap:anywhere}small{color:var(--dim);display:block}code{color:var(--label);white-space:pre-wrap}
+p{margin:7px 0;color:var(--label)}h2{margin:10px 0;font-size:clamp(19px,2vw,29px);text-transform:none;color:var(--yellow)}
+h3{font-size:17px;color:var(--cyan);margin:21px 0 10px;border-top:1px solid var(--line);padding-top:12px}
+details{background:var(--panel-2);padding:10px 14px;margin:8px 0}summary{font-size:18px}
+.link{font:500 14px/1.5 var(--mono);padding:0;text-align:left;background:none;border:none;color:var(--cyan);display:inline;overflow-wrap:anywhere}
+.link:hover{color:var(--yellow);text-decoration:underline}.entry{margin:7px 0;padding:9px 0;border-bottom:1px solid var(--line)}
+.entry b{color:var(--fg);display:block;font:600 17px var(--body)}.warning{color:var(--alert)}
+#page{font:500 13px var(--mono);color:var(--cyan);flex:1}#current{flex:1}
+@media(max-width:820px){.panes{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}#list{max-height:210px}article,aside,#stats div{padding:12px}}
+</style>
+<main>
+<nav class="hud-top"><div class="edge-brand"><b>EDGE</b>core</div><div class="status"><i class="edge-dot"></i>Offline / Phase 03</div><a id="back" href="Selection.html">← Selection</a>
+<select id="cat" aria-label="Stock build"><option value="stock251">Stock 2.51</option><option value="stock25">Stock 2.5</option></select>
+<select id="edition" aria-label="Cache"><option value="ep1">EP1 cache</option><option value="base">Base cache</option></select></nav>
+<header class="hud-hero"><div class="hud-label">TweakDB / Equipment evidence</div><h1>Equipment <span>selection</span></h1>
+<p>Follow a character’s equipment group through its weighted alternatives to each item, slot and stored condition. Check the matching compiled component where available.</p></header>
+<div id="stats"></div>
+<div class="bar"><select id="scope" aria-label="Selection group">
+<option>Compiled slots</option><option>Compiled loot</option><option>Missing loot</option><option>Equipped characters</option><option>Characters</option><option>Equipment</option><option>Slots</option><option>Items</option><option>Loot &amp; parts</option><option>Conditions</option><option>All definitions in reader</option></select>
+<input aria-label="Search records" id="q" placeholder="Search by record ID, name, type or slot name"><button id="reset">Reset</button></div>
+<div class="panes"><aside><div class="bar"><span id="page">Reading local data…</span><button id="prev">Prev</button><button id="next">Next</button></div><div id="list"></div></aside><article id="detail"><p id="waiting">Loading the selected stock cache…</p></article></div>
+<footer><p id="coverage"></p><small id="stamp"></small></footer>
+</main>
+<script>
+'use strict';
+const report=/*REPORT*/,$=x=>document.getElementById(x),fmt=n=>Number(n).toLocaleString('en-US'),args=new URLSearchParams(location.hash.slice(1));
+let cat=args.get('catalog')==='stock25'?'stock25':'stock251',edition=args.get('edition')==='base'?'base':'ep1',current=Number(args.get('key')||147178870363);
+let data,rows,records,extras,matched,historyKeys=[],start=0;
+const info=report.catalogs[cat],editionInfo=info.editions[edition],counts=editionInfo.counts;
+const add=(parent,tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;parent.append(e);return e};
+function btn(p,t,fn,cls){const b=add(p,'button',t,cls);b.onclick=fn;return b}
+function refresh(){location.hash=new URLSearchParams({catalog:$('cat').value,edition:$('edition').value,key:current});location.reload()}
+$('cat').value=cat;$('edition').value=edition;$('cat').onchange=$('edition').onchange=refresh;$('back').href='Selection.html#catalog='+cat;
+for(const [n,t] of [[counts.items,'Item records'],[counts.equipmentRoutes,'Equipment paths'],[counts.samePackageSlotRows+' / '+counts.compiledSlotRows,'Matching packaged slots'],[counts.resolvedLootRows+' / '+counts.compiledLootRows,'Compiled loot IDs found']]){
+const box=add($('stats'),'div');add(box,'b',typeof n==='string'?n:fmt(n));box.append(t)}
+$('coverage').textContent=editionInfo.cache+' · '+fmt(counts.records)+' records in the full database. '+fmt(counts.assignedFlats)+' flat fields matched their record schemas. '+fmt(counts.unboundFlats)+' remain separate. Stored choices and weights do not establish what the game selected.';
+$('stamp').textContent='SHA-256 '+editionInfo.sha256+' · Snapshot '+info.snapshot;
+function title(k){const r=records.get(k)||extras.get(k);return r?.[1]||r?.[2]+' '+k}
+function fieldData(r){
+const result=[];
+for(let i=0;i<r[5].length;i+=3){
+ const name=data.names[r[5][i]],code=r[5][i+1],[at,size,v]=data.values[code];
+ result.push({name,type:data.groups[Math.floor(code/1e6)],directoryOffset:r[5][i+2],valueOffset:at,size,value:v})
+}
+return result
+}
+function find(k,remember=true){
+ if(!records.has(k))return;
+ if(remember&&k!==current)historyKeys.push(current);
+ current=k;const r=records.get(k),panel=$('detail');panel.replaceChildren();
+ for(const e of $('list').children)e.classList.toggle('on',Number(e.dataset.key)===k);
+ history.replaceState(null,'','#'+new URLSearchParams({catalog:cat,edition,key:k}));
+ const fields=fieldData(r),uses=data.compiled.filter(x=>(x[0]||0)===k);
+ const paths=data.routes.filter(v=>k&&[1,3,5,7,9,10,11,12].some(i=>v[i]===k));
+ const bar=add(panel,'div','','bar');btn(bar,'Back',()=>find(historyKeys.pop(),false)).disabled=!historyKeys.length;
+ add(bar,'span',r[2],'hud-label').id='current';
+ btn(bar,'Export JSON',()=>{
+ const a=document.createElement('a');a.download=cat+'-'+edition+'-'+k+'.json';
+ const out={catalog:cat,edition,snapshot:info.snapshot,sha256:editionInfo.sha256,key:String(k),name:r[1],type:r[2],offset:r[3],fields,queryTargets:data.queries?.[k]||[],uses:uses.map(v=>({role:v[1],sid:v[2],ordinal:v[3],chunk:v[4],pid:v[5],obj:v[6],provider:v[7],at:v[8],path:v[9],parameter:v[10],matchingSlots:hits(v)})),routes:paths.map(v=>Object.fromEntries(['source','actor','role','group','groupIndex','pool','poolIndex','entry','entryIndex','member','item','slot','body','equipCondition','unequipCondition','minLevel','weight'].map((f,j)=>[f,[13,14].includes(j)?JSON.parse(v[j]):v[j]])))};
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ },'hud-action');
+ add(panel,'h2',title(k));add(panel,'small',(k?'TweakDBID '+k:'No stored slot ID')+(r[3]!=null?' · record byte '+fmt(r[3]):''));
+ if(!r[3])add(panel,'p',k?'No record with this ID was found in this cache.':'The compiled parameter does not carry a slot ID.','warning');
+ function link(p,x){x=Number(x);if(!x){p.append('None');return}
+ if(records.has(x))btn(p,title(x),()=>find(x),'link');
+ else if(extras.has(x))add(p,'code',title(x)+' · '+x+' · see database');
+ else add(p,'code',x+' · unknown','warning')}
+ function hits(v){return data.checks[[v[2],v[3],v[5],v[8]].join('/')]||[]}
+ function paged(count,title,fn,open=false){
+ if(!count)return;
+ const section=add(panel,'details');section.open=open;
+ add(section,'summary',title+' · '+fmt(count));
+ const dest=add(section,'div');let cursor=0;
+ const draw=()=>{const end=Math.min(cursor+12,count);while(cursor<end)fn(dest,cursor++);if(cursor<count){const more=btn(dest,'Show next '+Math.min(count-cursor,12),()=>{more.remove();draw()})}};
+ if(open)draw();section.ontoggle=()=>{if(section.open&&!cursor)draw()}
+ }
+ function showField(par,f){
+ const box=add(par,'div','','entry');add(box,'b',f.name);
+ if(f.type.endsWith('TweakDBID')){
+ const a=Array.isArray(f.value)?f.value:[f.value];
+ if(!a.length)box.append('Empty array');
+ a.forEach((v,i)=>{const d=add(box,'div');if(a.length>1)d.append('['+i+'] ');link(d,v);if(+v)d.append('  · '+v)})
+ }else add(box,'code',typeof f.value==='string'?f.value:JSON.stringify(f.value));
+ add(box,'small',f.type+' · directory '+f.directoryOffset+' · value '+f.valueOffset+' · '+f.size+' bytes')
+ }
+ if(fields.length){
+ const lead=fields.filter(f=>['entitySlotName','primaryEquipment','secondaryEquipment','defaultEquipment','item','equipSlot','pool','equipmentItems','lootItems','equipCondition','placementSlots'].includes(f.name));
+ for(const f of lead)showField(panel,f);
+ const more=fields.filter(f=>!lead.includes(f));
+ paged(more.length,'Other stored fields',(p,i)=>showField(p,more[i]),!lead.length&&more.length<=10)
+ }
+ const queryTargets=data.queries?.[k]||[];
+ paged(queryTargets.length,'Stored query results',(p,i)=>{const a=add(p,'div','','entry');a.append('['+i+'] ');link(a,queryTargets[i])});
+ paged(paths.length,'Equipment paths',(p,i)=>{
+ const [s,actor,role,group,j,pool,t,option,l,member,item,slot,body,yes,no,min,w]=paths[i];
+ const box=add(p,'div','','entry');link(box,actor);box.append(' → '+role);if(group){box.append(' → ');link(box,group)}
+ if(pool){const line=add(box,'div');link(line,pool);line.append(' → ');link(line,option);add(box,'small','Minimum level '+min+' · weight '+w+' · pool entry '+t+' · item '+l)}
+ const row=add(box,'div');link(row,member);row.append(' → ');link(row,item);row.append(' → ');link(row,slot);
+ if(body){row.append(' · on body ');link(row,body)}
+ for(const [label,list] of [['Equip',yes],['Unequip',no]])for(const x of JSON.parse(list)){const line=add(box,'div',label+' if ');link(line,x)}
+ },r[4]==='Characters');
+ paged(uses.length,'Compiled uses',(p,i)=>{
+ const v=uses[i],box=add(p,'div','','entry');
+ add(box,'b',v[9]+(v[10]?' · '+v[10]:''));
+ const source=add(box,'a',v[7]+' · '+v[2]+'/'+v[3]+' ↗');source.href='http://127.0.0.1:8765/#'+new URLSearchParams({catalog:cat,key:v[7],sid:v[2],ordinal:v[3],chunk:v[4],structure:1,structureSnapshot:info.snapshot,structureView:'structureFile',packageObject:v[6],compiledOffset:Math.floor(v[6]/200)*200});source.target='_blank';source.rel='noopener';
+ add(box,'small','Chunk '+v[4]+' · package '+v[5]+' · object '+v[6]+' · byte '+(v[8]??'omitted'));
+ if(k&&v[1]==='slot'){
+ const slots=hits(v);if(!slots.length)add(box,'p','No matching slot in this package.','warning');
+ for(const [obj,index,bone,at] of slots)add(box,'p','Object '+obj+' · '+index+' · '+(bone||'bone omitted')+' · byte '+at)}
+ },true);
+ const reverse=[];
+ if(k)for(const row of data.records){const a=row[5];for(let i=0;i<a.length;i+=3){
+ const code=a[i+1],type=data.groups[Math.floor(code/1e6)];if(!type.endsWith('TweakDBID'))continue;
+ const val=data.values[code][2];if(Array.isArray(val)?val.includes(String(k)):+val===k)reverse.push([row[0],data.names[a[i]]])}}
+ paged(reverse.length,'Referenced by records in this reader',(p,i)=>{const row=add(p,'div','','entry');link(row,reverse[i][0]);row.append(' · '+reverse[i][1])})
+}
+function list(){
+ $('list').replaceChildren();$('page').textContent=(matched.length?fmt(start+1)+'–'+fmt(Math.min(matched.length,start+50)):'0')+' / '+fmt(matched.length);
+ $('prev').disabled=!start;$('next').disabled=start+50>=matched.length;
+ for(const r of matched.slice(start,start+50)){const b=btn($('list'),title(r[0]),()=>find(r[0]),r[0]===current?'on':'');b.dataset.key=r[0];add(b,'small',r[2]+' · '+(r[0]||'omitted'))}
+ $('list').scrollTop=0
+}
+function apply(keep=false){
+ const q=$('q').value.trim().toLowerCase(),scope=$('scope').value;
+ matched=rows.filter(r=>(scope==='All definitions in reader'||r.scopes.includes(scope))&&r.search.includes(q));
+ start=0;list();
+ if(!keep&&matched.length)find(matched[0][0]);
+ if(!matched.length)$('detail').textContent='No matching records. Try another name or reset the filters.'
+}
+window.unpackEquipment=async text=>{
+ try{
+ const bytes=Uint8Array.from(atob(text),x=>x.charCodeAt(0));
+ data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ if(data.cat!==cat||data.edition!==edition)throw Error('Wrong stock cache');
+ rows=[...data.records];records=new Map(rows.map(r=>[r[0],r]));extras=new Map(data.other.map(r=>[r[0],r]));
+ const slots=new Set(),loot=new Set(),actors=new Set(data.routes.map(v=>v[1]));
+ for(const v of data.compiled){
+ const k=v[0]||0;(v[1]==='slot'?slots:loot).add(k);
+ if(!records.has(k)){const r=[k,k?'Unresolved '+k:'Omitted slot ID','Compiled only',null,'Unresolved',[]];records.set(k,r);rows.push(r)}
+ }
+ for(const r of rows){
+ r.scopes=[r[4]||'Conditions'];
+ if(actors.has(r[0]))r.scopes.push('Equipped characters');
+ if(slots.has(r[0]))r.scopes.push('Compiled slots');
+ if(loot.has(r[0])){r.scopes.push('Compiled loot');if(!r[3])r.scopes.push('Missing loot')}
+ r.search=[r[0],r[1],r[2],r[2]==='AttachmentSlot'?fieldData(r).find(f=>f.name==='entitySlotName')?.value:''].join(' ').toLowerCase()}
+ rows.sort((a,b)=>(a[1]||'~').localeCompare(b[1]||'~'));
+ $('q').oninput=()=>apply();$('scope').onchange=()=>apply();$('prev').onclick=()=>{start-=50;list()};$('next').onclick=()=>{start+=50;list()};
+ $('reset').onclick=()=>{$('q').value='';$('scope').value='Compiled slots';apply(true);find(147178870363)};
+ if(!slots.has(current))$('scope').value='All definitions in reader';
+ apply(true);if(records.has(current))find(current,false);else $('detail').textContent='This ID is outside the selected cache or the reader’s selection records.'
+ }catch(e){$('detail').textContent=e.message;throw e}
+};
+const source=add(document.body,'script');source.src='EquipmentSelection-'+cat+'-'+edition+'.js';source.onerror=()=>{$('detail').textContent='The selected local data file is missing. Keep all four companion JS files with this reader.'}
+</script></html>

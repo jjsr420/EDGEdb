@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>EDGEdb · Lip-sync twins</title>
+<style>/*HUD*/
+main{width:94%;max-width:1512px;margin:auto;padding:0 0 45px}
+.hud-top nav,.bar,.controls,.paging,.badges,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.hud-top nav,footer{gap:18px;font:12px var(--mono)}
+.hud-hero{display:grid;grid-template-columns:1fr auto;align-items:end;gap:14px;padding:28px 0 22px}
+.hud-hero h1{font-size:clamp(25px,3.65vw,54px);margin:8px 0 10px}
+.hud-hero p{font-size:18px;line-height:1.35;max-width:86ch}
+button,select,input,.tiny,.count{font:500 12px/1.45 var(--mono)}
+button{background:var(--panel);border:1px solid var(--edge);color:var(--label);padding:9px 14px}
+button:disabled{opacity:.45}
+button:enabled:hover{color:var(--cyan);border-color:var(--cyan)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.tile{clip-path:var(--cut);text-align:left;padding:13px 15px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;position:relative;background:var(--panel-2);border:0;border-top:2px solid var(--edge)}
+.tile:focus-visible{box-shadow:inset 0 0 0 3px var(--yellow)}
+.tile[aria-pressed=true]{background:var(--selected);border-color:var(--yellow)}
+.tile span{min-height:32px;color:var(--fg);font:700 15px/1.1 var(--body)}
+.tile strong{font:700 clamp(23px,2.5vw,36px)/1 var(--display);color:var(--tone)}
+.covered{--tone:var(--cyan)}.revision{--tone:var(--alert)}.mixed{--tone:var(--yellow)}.none{--tone:var(--label)}
+#help{padding:10px 15px;background:var(--accent-bg);border-left:2px solid var(--cyan);font-size:17px;margin:13px 0 17px;color:var(--label)}
+.controls input{flex:1 1 220px;min-width:0}.controls select{width:clamp(150px,18vw,260px)}
+.bar{justify-content:space-between;margin-top:12px}
+#rows details{margin-top:8px;background:var(--panel);border:1px solid var(--edge);padding:10px 14px}
+#rows summary{cursor:pointer;font:600 13px/1.45 var(--mono);overflow-wrap:anywhere}
+#rows .body{padding:8px 0 2px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#rows code,.tiny{font-family:var(--mono);font-size:12px}
+#rows pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel-2);padding:10px;border-left:2px solid var(--edge);font:12px/1.5 var(--mono)}
+.tag{display:inline-block;padding:1px 7px;border:1px solid var(--tone);color:var(--tone);font:700 11px var(--mono);margin-right:6px}
+footer{margin-top:26px;justify-content:flex-start}
+@media(max-width:700px){.hud-hero{grid-template-columns:1fr}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+</style></head>
+<body><main>
+<header class="hud-top"><a class="edge-brand" id="home" href="../REPORT.html"><b>EDGE</b>CORE</a>
+<nav><a href="Classifications.html">Classifications</a><a href="Repairs.html">Repairs</a><a href="../docs/LIPSYNC_TWINS.md">Evidence guide ↗</a></nav></header>
+<section class="hud-hero"><div><span class="hud-label">GOG 2.51 &nbsp; / &nbsp; Stock data only &nbsp; / &nbsp; Offline</span>
+<h1>Lip-sync <span>twins</span></h1><p id="intro"></p></div></section>
+<div class="stats" id="stats" aria-label="Filter by twin class"></div>
+<div id="help"></div>
+<div class="controls">
+<input type="search" id="search" placeholder="Search IDs, requested paths, twin paths or scene paths" aria-label="Search lip-sync twin evidence">
+<select id="cls" aria-label="Twin class"></select>
+<button id="clear">Clear</button><button id="text">Save text ↓</button><button id="json">Save JSON ↓</button>
+</div>
+<div class="bar"><span class="count" id="count" role="status"></span>
+<div class="paging"><button id="prev">← Back</button><span class="tiny" id="page"></span><button id="next">Next →</button></div></div>
+<section id="rows" aria-label="Lip-sync twin evidence"></section>
+<footer><a href="../planning/lipsync-twins.json" download>Complete evidence ↓</a><a href="../docs/LIPSYNC_TWINS.md">Guide</a><a href="../docs/CLASSIFY_ANIMS.md">Animation classification</a><a href="../docs/RE_LIPMAP.md">Map selector study</a></footer>
+<div id="scope" class="tiny"></div>
+</main>
+<script type="application/json" id="evidence">/*DATA*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+const db=JSON.parse($('evidence').textContent); $('evidence').remove();
+const byID=db.byID, keys=Object.keys(byID).sort();
+const classes=['covered','covered+revision','revision','unmapped-twin','no-twin','not-scene-request'];
+const names={'covered':'Covered by English map','covered+revision':'Covered and revision','revision':'Revision scene only','unmapped-twin':'Twin without map row','no-twin':'No supplied twin','not-scene-request':'Not a scene request'};
+const meanings={
+ 'covered':'Every inspected actor binding maps to the localized twin at its own scene and voice.',
+ 'covered+revision':'Some bindings map to the twin. The others come from a versions/<token>/ scene whose same-stem current scene maps the twin with the same voice tag.',
+ 'revision':'Every binding is a versions/<token>/ scene. The map has a same-voice row at the same-stem current scene pointing to the localized twin.',
+ 'unmapped-twin':'The localized twin file is supplied. No row of the English lip-sync map references it.',
+ 'no-twin':'No supplied file exists at the computed localized path.',
+ 'not-scene-request':'The missing path is not a scene lip-sync request. It belongs to setup, workspot or map destination evidence.'};
+const tone=c=>c.startsWith('covered')?'covered':c==='revision'?'revision':c==='unmapped-twin'?'mixed':c==='no-twin'?'none':'mixed';
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+let state={cls:'',q:'',page:0};const size=25;
+$('intro').textContent='A missing scene lip-sync request has a supplied localized twin under base\\localization\\en-us\\lipsync\\. '+
+ fmt(db.totals.withTwin)+' of '+fmt(db.totals.ids)+' missing animation IDs have that file; '+fmt(db.totals.withTwinInMap)+
+ ' of those IDs have a twin referenced by the English lip-sync map. The original import stays absent and no redirect is applied.';
+for(const c of classes){
+ const b=el('button',null,'tile '+tone(c));b.type='button';b.setAttribute('aria-pressed','false');b.dataset.cls=c;
+ b.append(el('span',names[c]||c),el('strong',fmt(db.totals.classes[c]||0)));
+ b.onclick=()=>{state.cls=state.cls===c?'':c;state.page=0;$('cls').value=state.cls;draw()};$('stats').append(b);
+}
+for(const c of [''].concat(classes)){const o=el('option',c?(names[c]||c)+' ('+fmt(db.totals.classes[c]||0)+')':'All classes');o.value=c;$('cls').append(o)}
+$('scope').textContent=db.scope;
+function match(k,r,words){
+ if(state.cls&&r.cls!==state.cls)return false;
+ if(!words.length)return true;
+ const parts=[k,r.cls,r.path||'',r.twin?r.twin.key:'',r.twin?r.twin.path:'',r.revisionExample?r.revisionExample.scene:'',
+  r.revisionExample?r.revisionExample.path:'',r.coveredExample?r.coveredExample.scene:''].join(' ').toLowerCase();
+ return words.every(w=>parts.includes(w));
+}
+const ve={'direct-and-revision':'Direct map result and confirmed version record',
+ 'revision-only':'Confirmed version record without a direct map result','unconfirmed-actor':'Version record with no actor confirmation',
+ 'path-and-voice-only':'Path and voice agree, with no confirmed version record'};
+function facts(r){
+ const lines=['Requested path · '+(r.path||'none'),'Class · '+r.cls+' · actor bindings '+r.binds+' · map-covered '+r.covered+' · revision-mapped '+r.revision+' · other '+r.other];
+ if(r.twin)lines.push('Localized twin · '+r.twin.key+' · '+r.twin.path+' · map rows '+r.mapRows);
+ else lines.push('Localized twin · none at the computed path');
+ if(r.versionEvidence!=='none')lines.push('Scene comparison · '+ve[r.versionEvidence]);
+ return lines;
+}
+function addExample(box,title,ex){
+ if(!ex)return;box.append(el('h3',title));
+ const pre=el('pre');pre.textContent=JSON.stringify(ex,null,2);box.append(pre);
+}
+function detailText(k,r){
+ const lines=[k,...facts(r)];
+ if(r.coveredExample){lines.push('','Covered example:',JSON.stringify(r.coveredExample,null,2))}
+ if(r.revisionExample){lines.push('','Revision example:',JSON.stringify(r.revisionExample,null,2))}
+ if(r.otherExamples){lines.push('','Other example:',JSON.stringify(r.otherExamples,null,2))}
+ return lines.join('\n');
+}
+function hits(){const words=state.q.toLowerCase().split(/\s+/).filter(Boolean);return keys.filter(k=>match(k,byID[k],words))}
+function draw(){
+ const list=hits(),pages=Math.max(1,Math.ceil(list.length/size));
+ state.page=Math.min(Math.max(0,state.page),pages-1);
+ for(const b of document.querySelectorAll('.tile'))b.setAttribute('aria-pressed',String(b.dataset.cls===state.cls));
+ $('help').textContent=state.cls?(meanings[state.cls]||''):'Choose a class tile to filter. Expand a row for its twin, binding counts and examples.';
+ const start=state.page*size,page=list.slice(start,start+size);
+ $('count').textContent=list.length?fmt(start+1)+'–'+fmt(start+page.length)+' of '+fmt(list.length)+' matches':'No matches. Clear the filters to see every ID.';
+ $('page').textContent=fmt(state.page+1)+' / '+fmt(pages);
+ $('prev').disabled=state.page===0;$('next').disabled=start+size>=list.length;
+ $('text').disabled=!list.length;$('json').disabled=!list.length;
+ const box=$('rows');box.textContent='';
+ for(const k of page){
+  const r=byID[k],d=el('details'),s=el('summary');
+  s.append(el('span',names[r.cls]||r.cls,'tag '+tone(r.cls)),document.createTextNode(k+' · '+(r.twin?'twin supplied':'no twin')+' · '+(r.path?r.path.split('\\').slice(-2).join('\\'):'')));
+  d.append(s);const b=el('div',null,'body');
+  for(const line of facts(r))b.append(el('p',line));
+  addExample(b,'Covered binding',r.coveredExample);addExample(b,'Revision binding',r.revisionExample);
+  if(r.otherExamples&&r.otherExamples.length){b.append(el('h3','Other binding'));const pre=el('pre');pre.textContent=JSON.stringify(r.otherExamples,null,2);b.append(pre)}
+  d.append(b);box.append(d);
+ }
+}
+function save(name,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+$('search').oninput=e=>{state.q=e.target.value;state.page=0;draw()};
+$('cls').onchange=e=>{state.cls=e.target.value;state.page=0;draw()};
+$('clear').onclick=()=>{state={cls:'',q:'',page:0};$('search').value='';$('cls').value='';draw()};
+$('prev').onclick=()=>{state.page--;draw()};
+$('next').onclick=()=>{state.page++;draw()};
+$('text').onclick=()=>save('EDGEdb-251-lipsync-twins.txt',hits().map(k=>detailText(k,byID[k])).join('\n\n'),'text/plain');
+$('json').onclick=()=>save('EDGEdb-251-lipsync-twins.json',JSON.stringify({schema:db.schema,catalog:db.catalog,snapshot:db.snapshot,generation:db.generation,selection:state,count:hits().length,results:hits().map(k=>({key:k,...byID[k]}))},null,2),'application/json');
+draw();
+</script>
+</body></html>

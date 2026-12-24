@@ -1,0 +1,21 @@
+{
+  "name": "edgedb-inspector",
+  "version": "0.1.0",
+  "private": true,
+  "displayName": "EDGEdb stock inspector",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onCommand:edgedb.inspectStock"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "edgedb.inspectStock",
+        "title": "EDGEdb · Inspect stock resource"
+      }
+    ]
+  }
+}

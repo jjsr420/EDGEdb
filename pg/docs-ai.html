@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI assistants · EDGEdb documentation</title>
+<link rel="icon" type="image/png" href="/assets/brand/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<div class="navstack">
+<div class="bar"><div class="wrap">
+  <span><span class="dot"></span><b>EDGEMODDERS</b> / CYBERPUNK 2077 / AI-FIRST MODDING</span>
+  <nav aria-label="Primary navigation">
+    <a href="https://edgemodders.ai/wiki/first-hour.html">Get started</a>
+    <a href="https://edgemodders.ai/#community">About</a>
+    <a href="https://edgemodders.ai/#why">Why</a>
+    <a href="https://edgemodders.ai/#loop">The loop</a>
+    <a href="https://edgemodders.ai/#tools">Tools</a>
+    <a href="https://edgemodders.ai/#principles">Principles</a>
+    <a href="https://edgemodders.ai/platform.html">Platform</a>
+    <a href="https://edgemodders.ai/wiki/">Wiki</a>
+    <a href="https://edgemodders.ai/#join">Join</a>
+    <a href="/#/">Database</a>
+  </nav>
+</div></div>
+<div class="bar bar2"><div class="wrap">
+  <nav id="hudNav" aria-label="Database sections">
+    <a href="/#/">Overview</a>
+    <a href="/#/search">Files</a>
+    <a href="/#/scenes">Scenes</a>
+    <a href="/#/world">World</a>
+    <a href="/#/quests">Quests</a>
+    <a href="/#/records">Records</a>
+    <a href="/#/library">Library</a>
+    <a href="/docs.html" aria-current="page">Documentation</a>
+    <a href="/graph">Graph</a>
+    <a href="/heatmap">Heatmap</a>
+  </nav>
+  <div class="topsearch" id="topSearchWrap" role="search">
+    <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+    <input id="topSearch" type="text" inputmode="search" placeholder="Search EDB…" aria-label="Search EDB" autocomplete="off" spellcheck="false" aria-controls="searchDrop" aria-expanded="false">
+    <kbd aria-hidden="true">/</kbd>
+    <div class="search-drop" id="searchDrop" hidden></div>
+  </div>
+  <a class="console-link" href="/console">Console <span aria-hidden="true">↗</span></a>
+</div></div>
+</div>
+<main class="wrap doc" tabindex="-1" style="padding-block:26px 0">
+<nav class="docs-tabs" aria-label="Documentation pages"><a href="/docs.html">Start here</a><a href="/docs-explorer.html">The explorer</a><a href="/docs-keys.html">Keys & links</a><a href="/docs-data.html">What's inside</a><a href="/docs-api.html">API reference</a><a href="/docs-recipes.html">Recipes</a><a href="/docs-ai.html" aria-current="page">AI assistants</a></nav>
+<div class="kicker" style="margin-bottom:8px">// EDGEdb · AI assistants</div>
+<h1 style="font-size:clamp(34px,5.5vw,58px)">AI assistants</h1>
+<p class="doc-lead">The database speaks MCP — the standard protocol AI assistants use to call tools. Connect Claude (or any MCP client) once and it can search the catalogue, open dossiers and run read-only SQL in conversation.</p>
+<section id="what">
+<h2>What the MCP server is</h2>
+<p><b>MCP</b> (Model Context Protocol) is how AI assistants call external tools. EDGEdb ships an MCP server that wraps the read-only HTTP API. Your assistant gets ten tools; every answer comes from the database, not from the model's memory — which is the point: a model should never guess what ships in the game when it can query it.</p>
+</section>
+
+<section id="connect">
+<h2>Setting up the MCP server, step by step</h2>
+<p><b>What you need before starting:</b></p>
+<ul>
+<li>An MCP-capable assistant — Claude Code, Claude Desktop, or any client that supports MCP servers.</li>
+<li>The <b>API address</b> of the EDGEdb database you want to query — the same address the web explorer uses (for example <code>http://127.0.0.1:8787</code>).</li>
+<li>The EDGEdb MCP server — the <code>pg/mcp.mjs</code> file from the EDGEdb project, which needs <a href="https://nodejs.org">Node.js</a> 18 or newer to run.</li>
+</ul>
+
+<h3 style="margin-top:22px">Step 1 — Register the server (Claude Code)</h3>
+<p>Open a terminal and run:</p>
+<pre>claude mcp add edgedb --env EDGEDB_API_URL=http://127.0.0.1:8787 -- node pg/mcp.mjs</pre>
+<p>Read the command piece by piece:</p>
+<ul>
+<li><code>claude mcp add edgedb</code> — registers a server named <b>edgedb</b> with Claude Code.</li>
+<li><code>--env EDGEDB_API_URL=…</code> — tells the server which database API to talk to. Change the address if the database lives elsewhere.</li>
+<li><code>-- node pg/mcp.mjs</code> — how the server is launched: Node running the <code>mcp.mjs</code> file. Use the full path to the file if you are not in the EDGEdb folder.</li>
+</ul>
+
+<h3 style="margin-top:22px">Step 2 — Register with any other MCP client</h3>
+<p>Clients that use the standard MCP configuration JSON (Claude Desktop, and most others) take this block — add it to the client's MCP configuration:</p>
+<pre>{
+  "mcpServers": {
+    "edgedb": {
+      "command": "node",
+      "args": ["pg/mcp.mjs"],
+      "env": { "EDGEDB_API_URL": "http://127.0.0.1:8787" }
+    }
+  }
+}</pre>
+<p>Same three settings as the command line: the server name, how to launch it, and which API address it talks to.</p>
+
+<h3 style="margin-top:22px">Step 3 — Verify it works</h3>
+<p>Restart or refresh your assistant, then ask it something only the database can answer:</p>
+<ul>
+<li>"List your edgedb tools" — the assistant's tool list should show the ten <code>edgedb_*</code> tools below.</li>
+<li>"How many scenes are in the database?" — the assistant should call <code>edgedb_scenes</code> or <code>edgedb_tables</code> and report <b>8,667</b>.</li>
+</ul>
+<p>If both work, you are connected. Every answer from here on comes from the database, not the model's memory.</p>
+
+<h3 style="margin-top:22px">Troubleshooting</h3>
+<ul>
+<li><b>"Could not reach the local API"</b> — the <code>EDGEDB_API_URL</code> address is wrong, or the database API is down. Open <code>&lt;API address&gt;/health</code> in a browser: it should answer <code>{ "ok": true }</code>.</li>
+<li><b>The tools never appear</b> — the registration did not take. Re-run the command exactly, and restart the assistant.</li>
+<li><b>"Not classified" / empty dossier</b> — the key is unknown to the catalogue. That is a real answer, not an error.</li>
+<li><b>Slow first answer</b> — the first query after the API starts can take a moment; after that it is instant.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>The ten tools</h2>
+<table class="data">
+<tr><th>Tool</th><th>What it does</th><th>Key arguments</th></tr>
+<tr><td><code>edgedb_search</code></td><td>One search across names, records, labels, scripts, materials, explanations, scenes, sectors, quests and documents.</td><td><code>q</code> (required), <code>per</code></td></tr>
+<tr><td><code>edgedb_key</code></td><td>Full dossier for one key: copies, links both ways, explanation, uses, graph.</td><td><code>key</code></td></tr>
+<tr><td><code>edgedb_classifications</code></td><td>List explanation rows with filters.</td><td><code>review</code>, <code>kind</code>, <code>q</code>, <code>limit</code>, <code>offset</code></td></tr>
+<tr><td><code>edgedb_classification</code></td><td>One explanation row with full evidence JSON.</td><td><code>key</code></td></tr>
+<tr><td><code>edgedb_tables</code></td><td>Every table with group, description and row count.</td><td>—</td></tr>
+<tr><td><code>edgedb_table</code></td><td>Read one table with exact/substring filters, column selection, ordering.</td><td><code>schema</code>, <code>table</code>, <code>eq</code>, <code>like</code>, <code>cols</code>, <code>order</code>, <code>limit</code>, <code>offset</code></td></tr>
+<tr><td><code>edgedb_sql</code></td><td>Direct read-only SQL (SELECT/WITH only).</td><td><code>sql</code></td></tr>
+<tr><td><code>edgedb_scenes</code></td><td>Search decoded scenes.</td><td><code>path</code>, <code>limit</code>, <code>offset</code></td></tr>
+<tr><td><code>edgedb_sectors</code></td><td>Search world sectors.</td><td><code>path</code>, <code>category</code>, <code>limit</code>, <code>offset</code></td></tr>
+<tr><td><code>edgedb_quests</code></td><td>Search quest resources.</td><td><code>path</code>, <code>limit</code>, <code>offset</code></td></tr>
+</table>
+<p>Every tool answers with pretty-printed JSON. Errors come back marked so the assistant can retry with corrected arguments.</p>
+</section>
+
+<section id="flows">
+<h2>Real flows — question → tool → answer</h2>
+
+<h3>"Which katana-related script symbols exist?"</h3>
+<p>The assistant calls <code>edgedb_search</code> with <code>{ "q": "katana", "per": 3 }</code> and reads the scripts section:</p>
+<pre>{ "section": "scripts", "rows": [
+  { "tbl": "literal", "name": "AttachmentSlots.ItemSlotKatana", "kind": "tweak", "owner": "132052945405" },
+  { "tbl": "literal", "name": "BaseStatusEffect.Katana_Saburo_Bleeding", "kind": "tweak", "owner": "171390076503" } ] }</pre>
+
+<h3>"Group the explanation rows by kind."</h3>
+<p>The assistant calls <code>edgedb_sql</code> with a GROUP BY and reports: <code>anims 17,520 · json 5,460 · xbm 1,577 · prefab 710 · mesh 507 · origin 316 · mlsetup 200 · …</code></p>
+
+<h3>"Why does the game reference l1_pants_06_basic_01_m.mesh if it's not in the files?"</h3>
+<p>The assistant searches for the name, takes the key from the hit, calls <code>edgedb_classification</code>, and answers from the recorded explanation — proxy fields share an appearance with a supplied mesh dependency; the mechanism and the studies that established it are on record. It can also cite the evidence: the exact <code>proxyMesh</code> field, the requesting file, the study IDs.</p>
+</section>
+
+<section id="rules">
+<h2>What the assistant is told</h2>
+<p>The server ships instructions with it, so the assistant starts with the right habits: start with search, prefer filters over full scans, always pass limits, counts describe files on disk — never runtime behaviour, and the database is read-only so nothing it does can change anything.</p>
+</section>
+
+<section id="trouble">
+<h2>Troubleshooting</h2>
+<ul>
+<li><b>"Could not reach the local API"</b> — the API is not running, or <code>EDGEDB_API_URL</code> points somewhere wrong. Start the database API and check its health endpoint.</li>
+<li><b>Empty dossier</b> — the key is unknown to the catalogue. That is a real answer (the catalogue never saw it), not an error.</li>
+</ul>
+</section>
+
+<div class="pagefoot"><span>← Previous: <a href="docs-recipes.html">Recipes</a></span><span>End of the documentation</span></div>
+</main>
+<footer class="wrap">
+  <span class="brandline"><span><span class="dot"></span>EDGEMODDERS &middot; EDGEMODDERS.AI</span><a class="discord" href="https://discord.gg/63qP3Erw43"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.8 19.8 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.927 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.009c.12.099.246.198.373.292a.077.077 0 0 1-.007.128c-.598.349-1.22.645-1.873.891a.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.182 0-2.157-1.086-2.157-2.42 0-1.332.956-2.418 2.157-2.418 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.086-2.157-2.42 0-1.332.955-2.418 2.157-2.418 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419z"/></svg>Join our Discord</a></span>
+  <span><a href="https://github.com/Edgemodders/EDGEweb">Site source</a></span>
+  <p>A fan community, not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A. Built on the work of the WolvenKit team and the wider Cyberpunk 2077 modding community.</p>
+</footer>
+<script>
+(function () {
+  var input = document.getElementById('topSearch');
+  if (!input) return;
+  function go() {
+    var q = input.value.trim();
+    if (!q) { input.focus(); return; }
+    // 1-character queries land on the explorer search page, which shows the minimum-length hint.
+    location.href = '/#/search?q=' + encodeURIComponent(q);
+  }
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); go(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    var tag = (t && t.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    e.preventDefault();
+    input.focus();
+    input.select();
+  });
+})();
+</script>
+</body>
+</html>

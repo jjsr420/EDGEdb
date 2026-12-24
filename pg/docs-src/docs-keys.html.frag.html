@@ -1,0 +1,76 @@
+<!-- title: Keys, copies and links -->
+<!-- lead: The key is the atom of the database. This page explains the two key shapes, what a stored copy is, what an import link is, and walks through a real dossier row by row. -->
+
+<section id="shapes">
+<h2>The two key shapes</h2>
+<p>Every entry in the database is addressed by a <b>key</b>, and there are exactly two shapes:</p>
+<table class="data">
+<tr><th>Shape</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><code>depot:&lt;number&gt;</code></td><td>A file inside the game archives. The number is the archive system's internal file ID — stable across builds for unchanged files.</td><td><code>depot:1164264129946892368</code></td></tr>
+<tr><td><code>tdb:&lt;number&gt;</code></td><td>A TweakDB record. The number is the record ID you see in TweakDB tools.</td><td><code>tdb:0</code></td></tr>
+</table>
+<p>You will recognize these numbers from other tools: the same IDs appear in archive extraction output and TweakDB editors. EDGEdb uses them as the join key across everything — names, copies, links, explanations.</p>
+</section>
+
+<section id="copies">
+<h2>Stored copies and providers</h2>
+<p>A game file usually appears more than once: the same mesh can be packed into several <code>.archive</code> files, and both a base-game and an EP1 archive can carry it. Each occurrence is a <b>stored copy</b>:</p>
+<ul>
+<li><code>edb_inspections</code> — one row per stored copy: which archive entry it is, its decoded <b>status</b> and <b>kind</b> (from sniffing the bytes, e.g. <code>RIFF audio</code>, <code>CR2W mesh</code>), version and flags.</li>
+<li><code>edb_providers</code> — one row per stored copy naming the <b>provider</b>: which source archive holds it, at which ordinal, with its digest and stored size.</li>
+<li><code>edb_sources</code> — the 114 source archives themselves: file name, size, header hash and stamp. This is how the database pins <i>exactly which files</i> were read: a snapshot hash over all of them is stored per catalog.</li>
+</ul>
+<p>Real rows for the mesh <code>base\characters\appearances\player\items\legs\proxy\l1_pants_06_basic_01_m.mesh</code>: it has stored copies in both builds, and the provider rows tell you which <code>.archive</code> carries each copy and the copy's digest — so you can check a mod's replacement against the exact bytes the game ships.</p>
+</section>
+
+<section id="links">
+<h2>Import links — the graph</h2>
+<p>When a file is decoded, the keys it mentions are recorded as <b>import links</b> (<code>edb_edges</code>): a mesh names its textures, a record references other records, a quest phase points at its scene files. Ten million of these edges turn the catalogue into a graph you can walk in any direction:</p>
+<ul>
+<li><b>outbound</b> (<code>src → dst</code>): what this file needs.</li>
+<li><b>inbound</b> (<code>dst → src</code>): what needs this file — delete or replace it and this list is what can break.</li>
+</ul>
+<p>The edges carry the archive entry they were found in (<code>sid</code>/<code>ordinal</code>), the position and a label, so a claim like "record X references mesh Y" can be traced back to the exact bytes that say it.</p>
+<p>The <code>edb_deep_links</code> table (6.8M rows) holds the transitive closure — what a key reaches through multiple hops — and <code>edb_deep_result</code> stores that walk's per-key results.</p>
+</section>
+
+<section id="dossier">
+<h2>Walkthrough: one real dossier</h2>
+<p><code>GET /api/key/depot:1164264129946892368</code> returns the dossier for the pants proxy mesh. The response is a list of <b>sections</b>; the interesting ones for this key:</p>
+
+<h3>names — what this key is called</h3>
+<pre>{ "section": "names", "rows": [
+  { "catalog": "stock25", "k": "depot:1164264129946892368",
+    "name": "base\\characters\\appearances\\player\\items\\legs\\proxy\\l1_pants_06_basic_01_m\\l1_pants_06_basic_01_m.mesh" },
+  { "catalog": "stock251", "k": "depot:1164264129946892368", "name": "…same path…" } ] }</pre>
+<p>Both builds carry the same readable path for this key. A key with no name row is only reachable by its number — that in itself is evidence (something references it without the game ever naming it).</p>
+
+<h3>edges_in — what points at this key</h3>
+<pre>{ "section": "edges_in", "rows": [
+  { "catalog": "stock25", "src": "depot:12759058939834311037",
+    "dst": "depot:1164264129946892368", "sid": "9", "ordinal": "57773",
+    "pos": "1", "label": "h", "verb": "imports" } ] }</pre>
+<p>Read it as: archive entry 9, ordinal 57773 of <code>stock25</code>'s file <code>depot:12759058939834311037</code> imports this mesh, at position 1, labelled <code>h</code>. Every link is traceable to the bytes that declare it.</p>
+
+<h3>classification — why this key is in the explanation register</h3>
+<pre>{ "section": "classification", "rows": [
+  { "catalog": "stock251", "key": "depot:1164264129946892368",
+    "review": "explained", "kind": "mesh", "data_type": "resource",
+    "explanation": "2 of 2 proxy fields share an appearance with a supplied
+    mesh dependency. Stock appearances directly request this missing proxy
+    mesh in appearanceAppearanceDefinition.proxyMesh …",
+    "evidence": { … full evidence JSON … } } ] }</pre>
+<p>This key is <b>absent from the shipped files</b> — the appearances ask for a proxy mesh that is not there. The row records that fact, how strong the evidence is (<code>review: explained</code>), and the mechanism (proxy substitution) with the studies that established it. This is the register the whole project grew out of: 27,554 such rows, all explained as of 2026-12-23.</p>
+
+<h3>what else a dossier can carry</h3>
+<p>Depending on the key, the dossier also includes: every <b>stored copy</b> with its provider and digest; <b>edges_out</b> (what the file imports); its uses in <b>scenes</b>, <b>world sectors</b> and <b>quest resources</b>; a decoded <b>preview</b> for supported formats; and <b>repair/analysis</b> sections where a study produced them. Sections appear only when they have rows — an empty dossier means the key is unknown to the catalogue (see the error behaviour in the <a href="/docs-api.html">API reference</a>).</p>
+</section>
+
+<section id="open">
+<h2>Three ways to open a key</h2>
+<ol>
+<li><b>Explorer:</b> search any fragment of its name → click the hit. The URL becomes shareable: <code>…/#/file/depot%3A1164264129946892368</code>.</li>
+<li><b>API:</b> <code>GET /api/key/depot:1164264129946892368?catalog=stock251</code> — one JSON call, everything above.</li>
+<li><b>AI:</b> ask the assistant "open the dossier for depot:1164264129946892368" — it calls <code>edgedb_key</code> and summarizes.</li>
+</ol>
+</section>

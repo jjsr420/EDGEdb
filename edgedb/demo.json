@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {"name":"core.archive","rows":[
+      ["event:smg","SMG combat · clip 14"],
+      ["effect:dodge","Dodge effect"],
+      ["vehicle:coupe","Coupe"],
+      ["material:sport","Sport paint"],
+      ["material:base","Factory paint"],
+      ["texture:stripe","Racing stripe"],
+      ["depot:18446744073709551615",null],
+      ["depot:18446744073709551615",null],
+      ["event:18446744073709551615","Unsigned ID in another namespace"],
+      ["event:broken","Unreadable event"]
+    ]},
+    {"name":"paint.archive","rows":[["material:sport","Sport paint"]]}
+  ],
+  "labels":{"effect:missing":"Missing dodge trail"},
+  "profiles":{"default":["core.archive","paint.archive"],"reversed":["paint.archive","core.archive"],"unordered":[]},
+  "scenarios":{
+    "unknown":{},
+    "civilian":{"set":"civilian"},
+    "smg":{"set":"smg"},
+    "sport":{"trim":"sport","paintPack":true},
+    "base":{"trim":"base","paintPack":true},
+    "sport-incomplete":{"trim":"sport"}
+  },
+  "links":[
+    ["event:smg","effect:dodge","requests","clips[14].events[0] · frame 0",{"eq":["set","smg"]}],
+    ["effect:dodge","event:smg","references","owner.track",null],
+    ["effect:dodge","effect:missing","binds","trails[0].effect",{"eq":["set","smg"]}],
+    ["effect:dodge","effect:missing","binds","trails[1].effect",{"eq":["set","smg"]}],
+    ["vehicle:coupe","material:sport","selects","trims[sport].paint",{"all":[{"eq":["trim","sport"]},{"eq":["paintPack",true]}]}],
+    ["vehicle:coupe","material:base","selects","trims[base].paint",{"eq":["trim","base"]}],
+    ["material:sport","texture:stripe","binds","layers[1].color",null],
+    ["event:broken","bad record"]
+  ],
+  "examples":[
+    {"key":"effect:missing","label":"Missing effect"},
+    {"key":"event:smg","label":"Animation event"},
+    {"key":"material:sport","label":"Sport paint"},
+    {"key":"depot:18446744073709551615","label":"Repeated ID"},
+    {"key":"event:broken","label":"Decode issue"}
+  ]
+}

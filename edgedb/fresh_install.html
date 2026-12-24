@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>EDGEdb · Fresh install comparison</title>
+<style>
+<!--STYLE-->
+main{max-width:1360px;margin:auto;padding:0 clamp(14px,4vw,64px) 42px}
+header div,nav,.tools,.pager,.bar,footer{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+header a,.pager,.bar,.tools,footer,.tiny{font:500 12px/1.5 var(--mono)}
+.intro{display:grid;grid-template-columns:1.35fr 1fr;gap:30px;align-items:center;padding:28px 0 24px}
+h1{font-size:clamp(32px,4.5vw,62px);margin:5px 0 10px;letter-spacing:-.025em}
+h1 span,.val{color:var(--yellow)}
+p{margin:0;line-height:1.32}
+.intro p{font-size:20px;max-width:710px}
+.facts{border:1px solid var(--edge);border-left:3px solid var(--green);background:var(--panel);padding:15px 20px;font:500 12px/1.65 var(--mono);overflow-wrap:anywhere}
+.facts strong{display:block;font:700 21px var(--display);color:var(--green);text-transform:uppercase;margin-bottom:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{background:var(--panel-2);clip-path:var(--cut);padding:16px 20px 14px;border-bottom:2px solid var(--edge)}
+.val{font:700 clamp(26px,3vw,39px)/1 var(--display);margin:6px 0}
+.metric p{font-size:16px;color:var(--label)}
+nav{margin:25px 0 0;border-bottom:1px solid var(--edge);gap:5px}
+nav a,button{background:var(--panel);text-decoration:none;color:var(--label);padding:9px 14px;border:1px solid var(--line);font:600 15px var(--body);line-height:1.15}
+nav a[aria-current]{background:var(--yellow);color:var(--bg);border-color:var(--yellow)}
+button:enabled:hover{color:var(--cyan);border-color:var(--cyan)}
+button:disabled{opacity:.5}
+#note{padding:17px 20px;background:var(--panel);border-left:2px solid var(--cyan);line-height:1.35}
+#note b{color:var(--cyan)}
+#note a{font:500 12px var(--mono);margin-left:10px}
+.tools,.bar{justify-content:space-between;margin:15px 0 12px;gap:10px}
+.tools input,.tools select{padding:10px 12px;min-width:0}
+.tools input{flex:1}
+.pager{gap:6px}.pager button{padding:7px 13px}
+.bar{color:var(--dim)}
+#rows{display:grid;gap:4px}
+details{background:var(--sidebar);border:1px solid var(--line);min-width:0}
+details[open]{background:var(--panel);border-color:var(--edge)}
+summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,22%) minmax(118px,19%);align-items:center;gap:14px;padding:13px 17px;color:var(--fg);cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary>span{min-width:0;overflow-wrap:anywhere}
+summary>span:first-child{font:500 14px/1.4 var(--mono);color:var(--cyan)}
+summary>span:first-child:before{content:'▸ ';color:var(--dim)}
+details[open] summary>span:first-child:before{content:'▾ ';color:var(--yellow)}
+summary small{display:block;color:var(--dim);font:400 11px/1.55 var(--mono);margin-top:3px;overflow-wrap:anywhere}
+summary strong{font-size:17px;line-height:1.15}
+.good{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--alert)}
+pre{overflow:auto;max-height:340px;overflow-wrap:anywhere;white-space:pre-wrap;font:12px/1.55 var(--mono);padding:16px;color:var(--label);background:var(--bg);margin:0 12px 12px}
+details .cases{font:12px/1.5 var(--mono);overflow-wrap:anywhere;padding:0 17px 14px;color:var(--label)}.cases b{color:var(--yellow);font-weight:500}.cases div{margin-top:5px}
+details p{padding:0 17px 14px;overflow-wrap:anywhere;line-height:1.4}details p strong{display:block;color:var(--cyan);font-size:19px;margin:2px 0 5px}details p a{font:500 12px var(--mono);display:inline-block;margin-top:8px}
+footer{margin-top:28px;border-top:1px solid var(--edge);padding-top:17px;color:var(--dim);gap:12px}
+footer span{width:100%}
+@media(max-width:860px){.intro{grid-template-columns:1fr;gap:14px}.stats{grid-template-columns:1fr 1fr}.tools input{flex-basis:100%}nav{gap:4px}nav a{padding:8px 9px}}
+@media(max-width:620px){summary{grid-template-columns:1fr 1fr;gap:8px;padding:12px}summary>span:first-child{grid-column:1/-1}.intro p{font-size:17px}.metric{padding:13px 10px}.stats{gap:6px}.metric p{font-size:14px}.hud-label{font-size:10px}header div{gap:10px}.tools select{max-width:100%}#note{font-size:16px;padding:12px}.facts{padding:11px}.tiny{font-size:11px}}
+</style></head><body>
+<main>
+<header class="hud-top"><a class="edge-brand" href="../REPORT.html"><b>Edge</b>core</a><div><a href="Classifications.html">Classifications</a><a href="Repairs.html">Repairs</a><a href="Gameplay.html#catalog=stock251&edition=ep1&view=exit&panel=1">Gameplay</a><a href="../planning/fresh-install.json" download>Summary JSON ↓</a></div></header>
+<section class="intro"><div><span class="hud-label">Source comparison &nbsp; / &nbsp; GOG 2.51 &nbsp; / &nbsp; offline</span>
+<h1>Fresh <span>install</span></h1>
+<p>The reinstall reproduced every missing resource ID in the comparison. The game has other ways to find some of the data.</p></div>
+<div class="facts"><strong><span class="edge-dot"></span>60 of 60 files match</strong>57 archives + 3 caches · SHA-256<br>79,918,925,680 bytes · 60 new file identities<br>E:\2077\Cyberpunk 2077</div></section>
+<section class="stats" aria-label="Comparison totals">
+<div class="metric"><span class="hud-label">Resource IDs</span><div class="val">27,530</div><p>Still without a direct provider</p></div>
+<div class="metric"><span class="hud-label">Vendor assets</span><div class="val">12 / 12</div><p>41,390 compiled uses confirmed</p></div>
+<div class="metric"><span class="hud-label">TweakDB</span><div class="val">24 / 24</div><p>Both caches retain the fields</p></div>
+<div class="metric"><span class="hud-label">Video digests</span><div class="val">3 / 3</div><p>Same internal discrepancies</p></div>
+</section>
+<nav id="nav" aria-label="Evidence"></nav><div id="note"></div>
+<div class="tools"><input id="search" type="search" placeholder="Filter by name, path or ID" aria-label="Filter names or IDs"><select id="group" aria-label="Filter evidence"></select><button class="hud-action" id="save">Save results ↓</button></div>
+<div class="bar"><span id="count" aria-live="polite"></span><div class="pager"><button id="prev">← Back</button><button id="next">Next →</button></div></div>
+<div id="rows"></div>
+<footer><a href="../docs/FRESH_INSTALL.md">Comparison guide</a><a href="../docs/RE_RECORD_LOOKUP.md">Native lookups</a><a href="../docs/RE_IMPORT_FLAGS.md">Import flags</a><a href="../docs/RE_CLASS_FIELDS.md">Class fields</a><a href="../docs/RE_ORPHAN_GROUPS.md">Other records</a><a href="../docs/RE_LIPMAP.md">Lip-sync</a><a href="../docs/RE_WORLD_PATHS.md">World paths</a><a href="../docs/RE_REDIRECTS.md">Content swaps</a><span>Compared against the local 2.51 catalog. These checks establish file agreement and possible code paths. Publisher authentication and live gameplay remain unverified.</span></footer>
+</main>
+<script type="application/json" id="source"><!--RESULTS--></script>
+<script>
+const $=s=>document.getElementById(s),data=JSON.parse($('source').textContent),fmt=n=>n.toLocaleString('en-US');
+const modes={
+vendor:['Vendor assets',data.vendor,'<b>All 12 exact paths remain absent.</b> The controller can skip an empty table. Facial setup skips an unavailable set before priority. A failed dodge lookup returns an empty handle. The 220 content swaps include none of these keys. Expand a row for the trace. <a href="../docs/RE_COVER.md">Cover</a><a href="../docs/RE_FACIAL.md">Faces</a><a href="../docs/RE_DODGES.md">Effects</a>'],
+records:['Missing records',data.records,'<b>Fields can exist without a record.</b> The 24 IDs have 57 incoming references in each edition. RTDB.SquadFenceBase stores 0.0 for both padding fields. The defensive and offensive records store 1.0 and 3.0. The typed getters return an empty reference on a lookup miss.<a href="../docs/RE_RECORD_LOOKUP.md">How this works ↗</a>'],
+base:['EP1 only',data.base,'<b>434 more IDs lack a base record.</b> The expansion-inclusive cache lists all of them. '],
+world:['Worlds',data.world,'<b>Paired paths explain 698 of 807 uses.</b> Night City and the main menu have compiled worlds. The remaining 48 source paths also lack a compiled provider. Another 25 slots name a compiled path with an empty filename stem.'],
+lip:['Lip-sync',data.resources.filter(x=>x.map),'<b>The English map takes priority on a matching scene and voice.</b> Of 17,319 absent animation IDs, 4,601 have supplied map alternatives for all inspected actor bindings, 2,747 for some, and 9,971 for none. These are potential requests. Playback is unverified.'],
+resources:['All resources',data.resources,'<b>27,530 unique depot IDs.</b> The 26,185 missing external imports overlap 67 of the 1,412 other physical checks. The count includes that overlap once. A Soft flag alone cannot establish whether a missing file is safe to ignore.'],
+videos:['Videos',data.videos,'<b>Three internal digests disagree with their video payloads.</b> The new bytes match the previous game data. All 42,795 frame boundaries passed. The cause remains open.'],
+files:['Source files',data.files,'<b>All selected files match the 2.51 catalog.</b> Each file had a new identity in the reused folder. Published distributor checksums were unavailable.']
+};
+const cohorts={world:'World',material:'Material',pilot:'Vendor',ep1:'Gameplay',base:'Base'};
+const mapState=m=>!m.presentUses?'No supplied mapping':m.sceneMiss||m.voiceMiss||m.absentUses?'Some bindings':'All bindings';
+const type=x=>x.path.endsWith('.csv')?'Cover table':x.path.endsWith('.anims')?'Facial animation':'Dodge effect';
+const groups={
+vendor:[['Cover table','Facial animation','Dodge effect'],type],
+records:[['RTDB','Items','TEST','Character'],x=>x.name.split('.')[0]],
+world:[['Compiled file present','Both missing'],x=>x.supplied?'Compiled file present':'Both missing'],
+lip:[['All bindings','Some bindings','No supplied mapping'],x=>mapState(x.map)],
+resources:[['External imports','Default only','Soft only','Mixed flags','No external slot','Only missing in 2.51','World','Material','Vendor','Gameplay'],x=>[...(x.groups||[]).map(k=>cohorts[k]),...(x.uses?['External imports',x.default?(x.soft?'Mixed flags':'Default only'):'Soft only']:['No external slot']),...(x.sharedWith25===false?['Only missing in 2.51']:[])]]
+};
+let tab,selected,page=0;
+const size=14;
+function elem(tag,text,cls){
+ const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;
+}
+function describe(x){
+ const key=x.key||x.id||x.k||'';
+ const path=x.path||x.name||key,leaf=path.split(/[\\/]/).pop();
+ const common=[leaf,path===leaf?key:path];
+ switch(tab){
+ case 'vendor':return [...common,type(x),key,fmt(x.compiledFields)+' fields','No provider','bad'];
+ case 'records':return [...common,fmt(x.uses)+' references',x.candidate,fmt(x.fields)+' fields','No record row','warn'];
+ case 'base':return [...common,fmt(x.uses)+' base uses','Missing in base','Listed in EP1',fmt(x.fields)+' base fields','good'];
+ case 'world':return [...common,fmt(x.uses)+' pairs',key,x.supplied?'Compiled file present':'Both absent',x.compiledKey,x.supplied?'good':'bad'];
+ case 'videos':return [...common,fmt(x.frames)+' frames','Boundaries pass','Digest differs','Same payload','warn'];
+ case 'files':return [leaf,path,fmt(x.actualBytes)+' bytes','Full file SHA-256','Match','New file identity','good'];
+ case 'lip':return [...common,fmt(x.map.presentUses||0)+' mapped uses',key,mapState(x.map),'English providers',x.map.presentUses?'good':'warn'];
+ default:return [...common,x.uses?fmt(x.uses)+' import slots':'No external slot',key,
+ (x.groups||[]).map(k=>cohorts[k]).join(' · ')||x.kind.toUpperCase(),x.uses?(x.default&&x.soft?'Mixed flags':x.soft?'Soft':'Default'):'Physical check','warn']
+ }
+}
+function detail(x){
+ if(tab==='records'||tab==='base'){
+  const record={...x};
+  if(x.id===data.summary.fence.id)Object.assign(record,{comparison:data.summary.fence,accessors:data.lookup.squadFields});
+  if(x.candidate)record.typedGetter=data.lookup.recordPath.types[x.candidate];
+  return record
+ }
+ if(tab==='resources'||tab==='lip')return {...x,slotOrder:data.slotOrder,archives:[...new Set(x.slots.map(t=>t[1]))].map(id=>({id,name:data.archives.find(src=>src.id===id).name}))};
+ return x
+}
+function draw(){
+ const start=page*size;
+ $('count').textContent=selected.length?fmt(start+1)+'–'+fmt(Math.min(start+size,selected.length))+' of '+fmt(selected.length)+' results':'No matching entries';
+ $('prev').disabled=page===0;$('next').disabled=start+size>=selected.length;$('save').disabled=!selected.length;
+ const box=$('rows');box.replaceChildren();
+ for(const x of selected.slice(start,start+size)){
+  const [a,b,c,d,e,f,style]=describe(x);
+  const row=elem('details'),head=elem('summary');
+  for(const [top,bottom,k] of [[a,b,''],[c,d,''],[e,f,style]]){
+   const span=elem('span');span.append(elem(k?'strong':'span',top,k),elem('small',bottom));head.append(span)
+  }
+  if(x.classification){
+   const tag=elem('small',x.classification.labels.join(' · '));
+   tag.style.color='var(--cyan)';head.lastElementChild.append(tag)
+  }
+  row.append(head);box.append(row);
+  row.addEventListener('toggle',()=>{
+   if(!row.open||row.children.length>1)return;
+   if(x.classification){
+    const c=x.classification,part=elem('p'),a=elem('a','Open classification and callers →');
+    a.href='Classifications.html#q='+encodeURIComponent(c.key);
+    if(!x.analysis)part.append(c.reason,elem('br'));
+    part.append(a);row.append(part)
+   }
+   if(x.path&&x.compiledPath)row.append(elem('p',x.compiledPath));
+   if(x.analysis){
+    const section=elem('p'),link=elem('a','Read the native trace →');
+    link.href='../docs/'+x.analysis.study+'.md';
+    section.append(elem('strong',x.analysis.title),x.analysis.text,elem('br'),link);
+    row.append(section)
+    if(x.analysis.cases?.length){
+     const block=elem('div','','cases'),hosts=new Map();
+     block.append(elem('b',x.analysis.caseLabel+' · '+x.analysis.cases.length));
+     for(const item of x.analysis.cases){
+      const label=(item.name||item.key)+(item.channel?' · '+item.channel:'');
+      hosts.set(label,1+(hosts.get(label)||0))
+     }
+     for(const [label,n] of hosts)block.append(elem('div',n+' × '+label));
+     row.append(block)
+    }
+   }
+   if(x.example?.field)row.append(elem('p',x.example.sourceName+' · '+x.example.field));
+   if(x.id===data.summary.fence.id)row.append(elem('p','Four references each from Squads.DefaultSquad, Squads.Squad_Player and RTDB.SquadBase. The eight squad getters and the typed API converge on the same record lookup.'));
+   row.append(elem('pre',JSON.stringify(detail(x),null,2)))
+  })
+ }
+}
+function filter(){
+ const q=$('search').value.toLowerCase().trim(),group=$('group').value;
+ selected=modes[tab][1].filter(x=>{
+  if(group&&![].concat(groups[tab][1](x)).includes(group))return false;
+  if(!q)return true;
+  return [x.key,x.k,x.id,x.path,x.name,x.candidate,x.compiledPath,x.compiledKey,x.example?.sourceName,x.actualSha256,x.analysis?.event?.label,x.analysis?.event?.clip,x.analysis?.peer?.name,...(x.analysis?.cases||[]).flatMap(item=>[item.name,item.key])].some(s=>s&&s.toLowerCase().includes(q))
+ });
+ page=0;draw()
+}
+function openTab(){
+ const params=new URLSearchParams(location.hash.slice(1)),id=params.get('view');
+ tab=Object.hasOwn(modes,id)?id:'vendor';
+ $('search').value=params.get('q')||'';$('note').innerHTML=modes[tab][2];
+ for(const el of $('nav').children){if(el.dataset.key===tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
+ const menu=$('group');menu.replaceChildren(new Option('All categories',''));menu.hidden=!groups[tab];
+ for(const name of groups[tab]?.[0]||[])menu.add(new Option(name,name));
+ filter()
+}
+for(const [id,[label]] of Object.entries(modes)){
+ const a=elem('a',label);a.href='#view='+id;a.dataset.key=id;
+ a.onclick=()=>{if(location.hash===a.hash)openTab()};$('nav').append(a)
+}
+$('save').onclick=()=>{
+ const output={catalog:data.summary.catalog,build:data.summary.build,snapshot:data.summary.snapshot,view:tab,
+ query:$('search').value,group:$('group').value,scope:data.summary.scope,evidence:data.summary.sources,
+ slotOrder:data.slotOrder,archives:data.archives,results:selected};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(output)],{type:'application/json'}));
+ const a=elem('a');a.href=url;a.download='EDGEdb-fresh-'+tab+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
+$('search').oninput=filter;$('group').onchange=filter;window.onhashchange=openTab;openTab()
+</script></body></html>

@@ -1,0 +1,63 @@
+{
+  "name": "edgedatabase",
+  "displayName": "EDGEdatabase",
+  "description": "EDGEdb inside EDGEkit: search the shipped-file catalogue, open key dossiers, read explanation rows. Read-only, over the EDGEdb API.",
+  "version": "0.1.1",
+  "publisher": "edgemodders",
+  "engines": {
+    "vscode": "^1.80.0",
+    "node": ">=18"
+  },
+  "main": "./dist/extension.js",
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "edgedatabase",
+          "title": "EDGEdatabase",
+          "icon": "$(database)"
+        }
+      ]
+    },
+    "views": {
+      "edgedatabase": [
+        {
+          "type": "webview",
+          "id": "edgedatabase.search",
+          "name": "EDGEdatabase"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "EDGEdatabase",
+      "properties": {
+        "edgedatabase.apiUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8787",
+          "description": "EDGEdb API base URL (the same address the web explorer uses)."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "edgedatabase.focus",
+        "title": "EDGEdatabase: Search the archive",
+        "category": "EDGEdatabase"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "package": "node esbuild.mjs && npx @vscode/vsce package --allow-missing-repository --no-dependencies -o dist/edgedatabase-0.1.1.vsix"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.0"
+  }
+}

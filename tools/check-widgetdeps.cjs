@@ -1,0 +1,115 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright');
+const root = path.resolve(__dirname, '..');
+const url = pathToFileURL(path.join(root, 'artifacts', 'WidgetDeps.html')).href;
+const data = require(path.join(root, 'planning', 'trace-widgetdeps.json'));
+(async () => {
+  const browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--disable-background-networking']});
+  try {
+    const context = await browser.newContext({offline: true, serviceWorkers: 'block', acceptDownloads: true});
+    const errors = [];
+    context.on('page', p => p.on('pageerror', e => errors.push(e.message)));
+    context.on('request', r => { if (!/^(file|blob|data):/.test(r.url())) errors.push(r.url()); });
+    context.setDefaultTimeout(15000);
+    const p = await context.newPage();
+    await p.goto(url);
+    await require('./check-hud.cjs')(p);
+    assert.equal(await p.locator('.tile').count(), 2);
+    assert.match(await p.textContent('#intro'), /All 37 missing widget dependencies/);
+    assert.match(await p.textContent('#intro'), /36 IDs have matching authored and compiled item references across 93 items/);
+    assert.match(await p.textContent('#intro'), /1 animation library occurs only in a root field/);
+    assert.match(await p.textContent('#intro'), /1 compiled item buffer lists an extra supplied import; target field counts and paths still agree/);
+    assert.equal(await p.locator('.tile[data-cls="dual"] strong').textContent(), '36');
+    assert.equal(await p.locator('.tile[data-cls="root-only"] strong').textContent(), '1');
+    await p.waitForFunction(() => document.querySelectorAll('#rows > details').length === 25);
+    assert.match(await p.textContent('#count'), /1–25 of 37 matches/);
+    await p.locator('#rows > details > summary').first().click();
+    let body = await p.locator('#rows > details .body').first().textContent();
+    assert.ok(body.includes('Requested path ·'));
+    assert.ok(body.includes('Authored item references ·'));
+    assert.ok(body.includes('Root fields and field witnesses'));
+    assert.ok(!/undefined|\[object Object\]|NaN/.test(body));
+    await p.locator('.tile[data-cls="root-only"]').click();
+    assert.match(await p.textContent('#count'), /of 1 matches/);
+    assert.equal(await p.locator('#rows > details').count(), 1);
+    assert.equal(await p.locator('.tile[data-cls="root-only"]').getAttribute('aria-pressed'), 'true');
+    let only = await p.locator('#rows > details').textContent();
+    assert.ok(only.includes('depot:15958412125609460716'));
+    await p.locator('#rows > details > summary').click();
+    body = await p.locator('#rows > details .body').textContent();
+    assert.ok(body.includes('panzer_minigame.inkwidget'));
+    assert.ok(body.includes('animationLibraryResRef'));
+    assert.ok(body.includes('raRef:inkanimAnimationLibraryResource'));
+    await p.click('#clear');
+    await p.fill('#search', 'white.bk2');
+    assert.match(await p.textContent('#count'), /^1–1 of 1 matches$/);
+    await p.locator('#rows > details > summary').click();
+    body = await p.locator('#rows > details .body').textContent();
+    assert.ok(body.includes('Authored item references · 44'));
+    assert.ok(body.includes('externalDependenciesForInternalItems'));
+    assert.ok(body.includes('tv_ui.inkwidget'));
+    assert.ok(body.includes('authored ·'));
+    assert.ok(body.includes('compiled ·'));
+    await p.click('#clear');
+    await p.fill('#search', 'fortuneteller_glitches_v01.bk2');
+    assert.match(await p.textContent('#count'), /^1–1 of 1 matches$/);
+    await p.locator('#rows > details > summary').click();
+    body = await p.locator('#rows > details .body').textContent();
+    assert.ok(body.includes('inkanimPlayVideoEvent'));
+    assert.ok(body.includes('1 external dependency · 2 typed root'));
+    await p.click('#clear');
+    await p.fill('#search', 'bunker_minigame_reusebckp.inkwidget');
+    assert.match(await p.textContent('#count'), /^1–1 of 1 matches$/);
+    await p.locator('#rows > details > summary').click();
+    body = await p.locator('#rows > details .body').textContent();
+    assert.ok(body.includes('Compiled import-set difference ·'));
+    assert.ok(body.includes('item 0 (Root) lists extra supplied import base\\gameplay\\gui\\fullscreen\\hacking_minigame\\hacking_minigame_style.inkstyle'));
+    assert.ok(body.includes('target field counts and paths still agree'));
+    await p.click('#clear');
+    await p.fill('#search', 'shop_poor.inkstyle');
+    assert.match(await p.textContent('#count'), /^1–1 of 1 matches$/);
+    const bad = await p.evaluate(() => {
+      const out = [];
+      for (const k of Object.keys(byID)) {
+        const t = detailText(k, byID[k]);
+        if (/undefined|\[object Object\]|NaN/.test(t)) out.push(k);
+        if (out.length === 3) break;
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+    await p.click('#clear');
+    for (const width of [1440, 960, 760, 591, 390, 320]) {
+      await p.setViewportSize({width, height: 860});
+      const over = await p.evaluate(() => {
+        const out = Array.from(document.querySelectorAll('main,.stats,.tile,.controls,.bar,.paging,details,summary,pre'))
+          .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className || e.tagName);
+        if (document.documentElement.scrollWidth > innerWidth) out.push('document');
+        return out;
+      });
+      assert.deepEqual(over, [], 'overflow at ' + width);
+    }
+    await p.setViewportSize({width: 1440, height: 900});
+    const [jsonFile] = await Promise.all([p.waitForEvent('download'), p.locator('#json').click()]);
+    assert.equal(jsonFile.suggestedFilename(), 'EDGEdb-251-widgetdeps.json');
+    const saved = JSON.parse(fs.readFileSync(await jsonFile.path(), 'utf8'));
+    await jsonFile.delete();
+    assert.equal(saved.count, 37);
+    assert.equal(saved.schema, data.schema);
+    assert.deepEqual(saved.results.map(r => r.key), Object.keys(data.byID).sort());
+    const [textFile] = await Promise.all([p.waitForEvent('download'), p.locator('#text').click()]);
+    assert.equal(textFile.suggestedFilename(), 'EDGEdb-251-widgetdeps.txt');
+    const text = fs.readFileSync(await textFile.path(), 'utf8');
+    await textFile.delete();
+    assert.ok(text.includes('depot:15958412125609460716'));
+    assert.ok(text.includes('contra_animations.inkanim'));
+    assert.ok(!/\bundefined\b|\[object Object\]|\bNaN\b/.test(text));
+    assert.match(await p.textContent('#page'), /^1 \/ 2$/);
+    assert.deepEqual(errors, []);
+    console.log('widget deps reader ok', data.counts.ids, data.counts.authoredRefs, data.counts.compiledRefs);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

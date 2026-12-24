@@ -1,0 +1,506 @@
+{
+  "3.0.5813403": {
+    "buildId": "60152385347545148",
+    "release": "2.5_RedModFix",
+    "files": {
+      "archive/pc/content/audio_1_general.archive": [
+        198012928,
+        "03a2677022ddec6e34ac14d923d3409c8a4fcdddd4e8d8c4ced589131f9c3392"
+      ],
+      "archive/pc/content/audio_2_soundbanks.archive": [
+        8898625536,
+        "157382c4970a6a693a95e25db2d2499c380ef5b4b5b4366b5d2bf29007d010e2"
+      ],
+      "archive/pc/content/basegame_1_engine.archive": [
+        1733124096,
+        "1cae99c3bbb67d8c8961ae76dd3ae4321eecddb148a888895a3400af7b3f25cc"
+      ],
+      "archive/pc/content/basegame_2_mainmenu.archive": [
+        307200,
+        "7265a8ea1e25b4c279c53ae0957469866a790cf4ac32aa2137565c3f3a3b5b02"
+      ],
+      "archive/pc/content/basegame_3_nightcity.archive": [
+        9015320576,
+        "fe791530ffd5fd256d29a3477ff66e6172cfcd00310dda0ea0e1b229d837c9fb"
+      ],
+      "archive/pc/content/basegame_3_nightcity_gi.archive": [
+        11869745152,
+        "6d4a42355a202b03357b5b930c07667aba37205382141f150f6e9a8df6e0e693"
+      ],
+      "archive/pc/content/basegame_3_nightcity_terrain.archive": [
+        3028979712,
+        "efc45d9c5df99ddb8e6785402ab969331481ba881deffa1d02f4c1a00fcf632e"
+      ],
+      "archive/pc/content/basegame_4_animation.archive": [
+        1094791168,
+        "4ce954d0149d4c69e6672265bcb51989d8d56b3992d6c2caf6bed58c4b2e223b"
+      ],
+      "archive/pc/content/basegame_4_appearance.archive": [
+        7053127680,
+        "9291b131356afa3a406362cb6aabbbcbd0f36c6d61935aa8db69abceb236befe"
+      ],
+      "archive/pc/content/basegame_4_gamedata.archive": [
+        3626225664,
+        "fe477caaac9ade4878290057940b7a12e3de7078e4a4c96eb643cadf1360acb3"
+      ],
+      "archive/pc/content/basegame_5_video.archive": [
+        13422956544,
+        "25671a0bb7fb4dd530ef379ec863f78731455e7a5bc0642890e959a789b15020"
+      ],
+      "archive/pc/content/lang_ar_text.archive": [
+        8790016,
+        "0a121de91062e05288377e358b788e9b2a950cedd1fcd1837689800b52191400"
+      ],
+      "archive/pc/content/lang_cs_text.archive": [
+        8265728,
+        "4f8e0a5895c22a31886691e45d0bd436dbdc7a9fea56178bc17ac04e28568390"
+      ],
+      "archive/pc/content/lang_de_text.archive": [
+        8122368,
+        "c9e9268692bafa0aeb88e735313b0f2f411cd2d6fed8a3299668725b4e2c069b"
+      ],
+      "archive/pc/content/lang_en_text.archive": [
+        7786496,
+        "f658853269a99990d46f73da997293b6f66fa2162f42eac68467246bbc06edec"
+      ],
+      "archive/pc/content/lang_en_voice.archive": [
+        5121163264,
+        "4f6cf2aea9848bd914ef5eba051140e978c19fad33794e743c48a20612da0ac5"
+      ],
+      "archive/pc/content/lang_es-es_text.archive": [
+        7954432,
+        "8ff2b0a75874eb85860afed375cc1d082909864e9ea168c17fbccdd824db8959"
+      ],
+      "archive/pc/content/lang_es-mx_text.archive": [
+        7921664,
+        "69ed8e7d4fb10d1a352c135ab90d006e90f97e3142334cb0df4bb67fda965d67"
+      ],
+      "archive/pc/content/lang_fr_text.archive": [
+        8208384,
+        "445b27b8294066479bb8bce3e7ac615db58a2ab61390a62c90178dd98aa805b4"
+      ],
+      "archive/pc/content/lang_hu_text.archive": [
+        8249344,
+        "078b19a15f61356c2a80c46b8ddc9eef0ce8d9a9125912a7cc9c38c885445b20"
+      ],
+      "archive/pc/content/lang_it_text.archive": [
+        7823360,
+        "085f59c9b83d0a991c797097f799a2e77663bd500fc1d1501e7a81eed1f5f479"
+      ],
+      "archive/pc/content/lang_ja_text.archive": [
+        8167424,
+        "fd284dc8e98125f6083b8a3eb8d9dfc19428068df747ddf53c1e8aa2d458c99e"
+      ],
+      "archive/pc/content/lang_ko_text.archive": [
+        8232960,
+        "8efe38a2a20c51c1c4866f452858a0f332706184493a6dd47876a0c8cd4696b8"
+      ],
+      "archive/pc/content/lang_pl_text.archive": [
+        8024064,
+        "a38cbebdd6ee524328995d9ec55fc927e3833c38fabf0ba1ee8598fff3a6827a"
+      ],
+      "archive/pc/content/lang_pt_text.archive": [
+        7913472,
+        "316facefc4a39172c7cc079b4731526b7e4464144d190e4586570561241179c8"
+      ],
+      "archive/pc/content/lang_ru_text.archive": [
+        8687616,
+        "530e267f0cd4a9f259a1d94a3b133f80b102414bae3f3cd290edb16526617daf"
+      ],
+      "archive/pc/content/lang_th_text.archive": [
+        8855552,
+        "23fbe5f399eab0a9c806e5fe3487e7f430542ef47e2e0a375428a0625493d088"
+      ],
+      "archive/pc/content/lang_tr_text.archive": [
+        7974912,
+        "8fa9dec74f4c50c3d98daeaf22032dbd191269695caa8e09d203d431fe84d86d"
+      ],
+      "archive/pc/content/lang_ua_text.archive": [
+        8904704,
+        "6b3d4d407d22562a5ee2ca2552b394433083c2c3aa2ca5701b0ba4dafc834002"
+      ],
+      "archive/pc/content/lang_zh-cn_text.archive": [
+        8028160,
+        "0fb2b41332c01fc755783fe911b5531e72bd46a47863a94a81ceaf0f2c5fa803"
+      ],
+      "archive/pc/content/lang_zh-tw_text.archive": [
+        7901184,
+        "91fcbb9d0720ab7f348577ba39822326e6667a7fecfdded3880c6d4918390415"
+      ],
+      "archive/pc/content/memoryresident_1_general.archive": [
+        15126528,
+        "5d15e3421b0058c7d9e5c03c6ec1bdd80d1ee7c58cc44da537c65191aac52d96"
+      ],
+      "archive/pc/ep1/audio_1_general.archive": [
+        8720384,
+        "38c915e860c2d6d25090ac9a54e0040de7ec30a7112c375cd1e1f8271e308655"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity.archive": [
+        5470298112,
+        "8a3b5484cc8e765c1216fbdadbec78f7aa45227ad0f3b586b0b1ff8e4431df7a"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity_gi.archive": [
+        1507594240,
+        "d93a890987d9ed1608dc41e4d892af187bd319734db6da32ee18a86a52609e32"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity_terrain.archive": [
+        6946816,
+        "453b18d95df0562bafb2ea5734138e71716a664a0969c2c7da20613c07e465fa"
+      ],
+      "archive/pc/ep1/ep1_2_gamedata.archive": [
+        5880397824,
+        "a4230703fec1ad4bafce639f79178acdfe6d107bc062a005b2c182291f2de4b8"
+      ],
+      "archive/pc/ep1/lang_ar_text.archive": [
+        2523136,
+        "e62d9d326907aeaf781b692928d2eb539d802ac75641aa8f4961f8fc5a476475"
+      ],
+      "archive/pc/ep1/lang_cs_text.archive": [
+        2392064,
+        "b7a92d40a8bb4501355803a0df7a7825599a4737c7d6beb956d8ebeaf58f4ff0"
+      ],
+      "archive/pc/ep1/lang_de_text.archive": [
+        2334720,
+        "d4c609efa7ec333b57c2bf6377f52ee9defaae3981cd347a7727fe8db34905f3"
+      ],
+      "archive/pc/ep1/lang_en_text.archive": [
+        2248704,
+        "0cd8919543531ef8e0b5c54e86381ce95633779cbf66569350e215be8ae08635"
+      ],
+      "archive/pc/ep1/lang_en_voice.archive": [
+        1643462656,
+        "4d46990ecc5a789a8e45db12285e47099218397551a9f6ac8e9d74aff629499d"
+      ],
+      "archive/pc/ep1/lang_es-es_text.archive": [
+        2301952,
+        "035d2b659dc21927565455347f10c3033830ff3f539c4872b3baaaba99d13d96"
+      ],
+      "archive/pc/ep1/lang_es-mx_text.archive": [
+        2289664,
+        "992ddafa3d3047762c572873986d10d268ee50d5cc59a504a85607ac2d1e6276"
+      ],
+      "archive/pc/ep1/lang_fr_text.archive": [
+        2383872,
+        "438ad8f1ea0cf895a695ad16d194e2f5c2bbafbf70bd2e3cb282e2c613d866c7"
+      ],
+      "archive/pc/ep1/lang_hu_text.archive": [
+        2363392,
+        "4790e26eb41d331e93f230aae2e3149f6b56355d01eb010fe511ed3e5c6fffcb"
+      ],
+      "archive/pc/ep1/lang_it_text.archive": [
+        2248704,
+        "2de4054e1eb5bee033376da96a9fd96291247078a1459330423e6821936b259d"
+      ],
+      "archive/pc/ep1/lang_ja_text.archive": [
+        2383872,
+        "91ba33abbe85c0ff3961abab48b649747aded58363b9b6dc6a5390f292bdfe8b"
+      ],
+      "archive/pc/ep1/lang_ko_text.archive": [
+        2318336,
+        "eacb2acd966e2ef76557851438ca60ec242a7e18d64d61aadf5db86c16e53d54"
+      ],
+      "archive/pc/ep1/lang_pl_text.archive": [
+        2306048,
+        "fad3a10b4b9459b43e9d2412d78a6940ea16ecbbe5e347a5118b86a084329da3"
+      ],
+      "archive/pc/ep1/lang_pt_text.archive": [
+        2293760,
+        "e4c47176a9e8411f1d9b44e2ed202ec3a1189bcc642366b18df5e0322723aecf"
+      ],
+      "archive/pc/ep1/lang_ru_text.archive": [
+        2494464,
+        "c6d5e00a539f62f502992ccdacea07934d66c425ad4869f1eb083e3fe1c7be97"
+      ],
+      "archive/pc/ep1/lang_th_text.archive": [
+        2588672,
+        "f8e90630be7c1b15ac82d0c6fb79cf23d06b3af6ce123364d4278627a7476011"
+      ],
+      "archive/pc/ep1/lang_tr_text.archive": [
+        2281472,
+        "97e30cbadcf7b3a4054761af6f793cb72951a7cfcd90f7105ba9beba1735f9b9"
+      ],
+      "archive/pc/ep1/lang_ua_text.archive": [
+        2551808,
+        "c0a64ca8350bed55645d8807da6b89e4b30737654d7401dee980e386fd57b2bd"
+      ],
+      "archive/pc/ep1/lang_zh-cn_text.archive": [
+        2297856,
+        "5be60a881289bf3813f9b98fc2d05a8370be086b3e4d928bd8030241b3e4347b"
+      ],
+      "archive/pc/ep1/lang_zh-tw_text.archive": [
+        2277376,
+        "a749d186e7bdd3d6f6a5120e7dc32d5c70a193143d5d94c5bf0e04a33f78d022"
+      ],
+      "r6/cache/final.redscripts": [
+        19280419,
+        "b78043064ae90fb80861b0d885d1c8dbcd22070f1db71f20664d19f2d83c4aac"
+      ],
+      "r6/cache/tweakdb.bin": [
+        44143434,
+        "0d48b6acc1a40430afbff77ef41b00b7f06759c297425a6e6767f56446c6075d"
+      ],
+      "r6/cache/tweakdb_ep1.bin": [
+        50350405,
+        "5ba1b2b79486f91a8bc5e789d641a08963fc5024e54c562759376176e9fe7fd1"
+      ]
+    },
+    "dictionaries": [
+      [
+        "WolvenKit.Common.dll",
+        "c781d73e47d3a9a355bd51fae754fb10450c5ec4557097d8751b04137d311830"
+      ]
+    ]
+  },
+  "3.0.5832351": {
+    "buildId": "60276269017283646",
+    "release": "2.51",
+    "files": {
+      "archive/pc/content/audio_1_general.archive": [
+        198012928,
+        "93befc69ea5dc8b1aafff1623f2c240f6a98d9d1a2862fe45465cd0afd19668d"
+      ],
+      "archive/pc/content/audio_2_soundbanks.archive": [
+        8898633728,
+        "f04c53e6448463a46303d9e64d3313111858339f680706718da9f374f79c3947"
+      ],
+      "archive/pc/content/basegame_1_engine.archive": [
+        1733136384,
+        "0efa0c69e00cfec1bc6350e8bd84466fb440882b514f73ef29326cac2eda232e"
+      ],
+      "archive/pc/content/basegame_2_mainmenu.archive": [
+        307200,
+        "2a02f105fd85e83d9745cca7a59066a1e3312105b97d5a0e14004cd935123de8"
+      ],
+      "archive/pc/content/basegame_3_nightcity.archive": [
+        9016721408,
+        "40453b21d5a5758784771e6ed16ec472f36ffbfdfed7d86be8fafb7d60de66d9"
+      ],
+      "archive/pc/content/basegame_3_nightcity_gi.archive": [
+        11870322688,
+        "d29c478cd39ee597f71245b7ba125f87ce475aaccfe56aa93b248ae026d4b942"
+      ],
+      "archive/pc/content/basegame_3_nightcity_terrain.archive": [
+        3028979712,
+        "464f5fdd29973328a7aca52fa940de12e3271aae44fb6d48d12bd71812135a70"
+      ],
+      "archive/pc/content/basegame_4_animation.archive": [
+        1094807552,
+        "48a8f5274f9105f1ccbe8f48589e348e746ef3ad6169cec438b542c6612c03e9"
+      ],
+      "archive/pc/content/basegame_4_appearance.archive": [
+        7053774848,
+        "6009729f7799e327e3faea4e22332984ddc9c92c296a12d72c88e6441855c690"
+      ],
+      "archive/pc/content/basegame_4_gamedata.archive": [
+        3625861120,
+        "5600ec0af25956c4e5d3c262f1522560d9e124f3dc098688978faea69813c28a"
+      ],
+      "archive/pc/content/basegame_5_video.archive": [
+        13422956544,
+        "25671a0bb7fb4dd530ef379ec863f78731455e7a5bc0642890e959a789b15020"
+      ],
+      "archive/pc/content/lang_ar_text.archive": [
+        8794112,
+        "8d8e9f0284b1cd66de4cb7f5c1c5e4ddeb729692c05096ae238dec01fad091c3"
+      ],
+      "archive/pc/content/lang_cs_text.archive": [
+        8265728,
+        "e3412dc0da9f5daceb2535904d0949be60e2266739bde0d2c9288069b37f827f"
+      ],
+      "archive/pc/content/lang_de_text.archive": [
+        8122368,
+        "59475c97ce6533ff0eb0515a0c2e93b40c879b353ce7deecb76e9ec1f7c12bb7"
+      ],
+      "archive/pc/content/lang_en_text.archive": [
+        7786496,
+        "f644802779407d0c9e4fe4e384c962073c04a81d10de5ceacfc0106c38497096"
+      ],
+      "archive/pc/content/lang_en_voice.archive": [
+        5122174976,
+        "3d1f2b6f0ff8398b2a88e180323d00e515cab325155d72ea0951c0cd295aab9e"
+      ],
+      "archive/pc/content/lang_es-es_text.archive": [
+        7954432,
+        "bf70c207f839aca784fa5f81090ad25a71aee900e1b0e4058540eb8ce1bd5f86"
+      ],
+      "archive/pc/content/lang_es-mx_text.archive": [
+        7921664,
+        "24d6fa558a93b8a7f83d670bd7121be49c807ba058720c9886f7932a2c306507"
+      ],
+      "archive/pc/content/lang_fr_text.archive": [
+        8208384,
+        "99f8a3c9c28816e33cee67faee843843ba782997a335fba0dc2f9abbb3594f92"
+      ],
+      "archive/pc/content/lang_hu_text.archive": [
+        8249344,
+        "5248114ac727a47b5ba96378e35d6e154b81e146242ea7074e4bd93031447a13"
+      ],
+      "archive/pc/content/lang_it_text.archive": [
+        7823360,
+        "623887a5e24273d1f635de74d9ca6718b95608950b5e7e5425335a6cbbbe9e51"
+      ],
+      "archive/pc/content/lang_ja_text.archive": [
+        8171520,
+        "38c03066523c1b52028f208144ef20717d9e01f9b1e46e937fa4e75d01ddc13e"
+      ],
+      "archive/pc/content/lang_ko_text.archive": [
+        8232960,
+        "e926692b7d8939af0946f4a5ff09cfc41cac4e60d86c74ac5c6598e50b229adf"
+      ],
+      "archive/pc/content/lang_pl_text.archive": [
+        8024064,
+        "e350765fa9f2afb5a23bc64e0f56c71d2daf394bad7e3040f4db85aff7faf6c7"
+      ],
+      "archive/pc/content/lang_pt_text.archive": [
+        7917568,
+        "30f27c789b4515ac5738409089273736e252c7e3cbc588a09ffe4f048c32c181"
+      ],
+      "archive/pc/content/lang_ru_text.archive": [
+        8687616,
+        "93695990574ad31eacb8c0ddad47ef761f95b57d27fdc52402124b0e449663eb"
+      ],
+      "archive/pc/content/lang_th_text.archive": [
+        8859648,
+        "472a725d3f4e14a94864b997833f5485b9e7113b5289771c43f08ba282061eb8"
+      ],
+      "archive/pc/content/lang_tr_text.archive": [
+        7979008,
+        "196a290051271aa3f4f89f2b9b8958235e3f2e36c94ad6050b4480f6cc7d92bd"
+      ],
+      "archive/pc/content/lang_ua_text.archive": [
+        8908800,
+        "f615b090053211c864d8985f065712beef3de2c8ec7441e60247579658e8f1ee"
+      ],
+      "archive/pc/content/lang_zh-cn_text.archive": [
+        8028160,
+        "7011bd6862c09528d1890b18cf4ae54b2a72c6ea49795b15a46bddd58d48a104"
+      ],
+      "archive/pc/content/lang_zh-tw_text.archive": [
+        7901184,
+        "a0e36a26d5c49d7862dc942c32b9f27ccc542a2a85e51dfca200c69280c49a10"
+      ],
+      "archive/pc/content/memoryresident_1_general.archive": [
+        15126528,
+        "09ff7563826d2d3c36887f9139b846ebd3a1b3d1304adcce2ef2ca0c87d84d96"
+      ],
+      "archive/pc/ep1/audio_1_general.archive": [
+        8720384,
+        "de31f7beff2477db3ed92b79aa482f26c4d36e95efbc8f03c970bfac01383ac5"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity.archive": [
+        5474557952,
+        "855370a71f3871cce9b4aa4de26127ee15a40ba0e4eb963bea9fb80786ac8357"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity_gi.archive": [
+        1507655680,
+        "2dc4597b68191110071514deab9b64c5de59a1ef5aa381de4be8e4f35fc67d85"
+      ],
+      "archive/pc/ep1/ep1_1_nightcity_terrain.archive": [
+        6946816,
+        "96f64cc49c4eada11f8f40cb31c6efaf0ebecea6a2a29e7ccd2f7ee11d79fb80"
+      ],
+      "archive/pc/ep1/ep1_2_gamedata.archive": [
+        5882236928,
+        "347479a514432bef97b06bfebb7c88a28d1ada5311a7b8ca78201f42df90b748"
+      ],
+      "archive/pc/ep1/lang_ar_text.archive": [
+        2523136,
+        "a51f63cbfb3c8a444bfe26e86948aca897ad42d895a470f8835fdd05c3400f8e"
+      ],
+      "archive/pc/ep1/lang_cs_text.archive": [
+        2392064,
+        "86ab0e79e9b2d8ba159be5daa809e334500c187632592be9f75c30c6ef161147"
+      ],
+      "archive/pc/ep1/lang_de_text.archive": [
+        2334720,
+        "a785a8971a7b0200ebd8b542ef986b5a5dec408efe18ae43ff9cca857dd2f613"
+      ],
+      "archive/pc/ep1/lang_en_text.archive": [
+        2248704,
+        "a759c97f7961ed9c120d61f848169fbf0d8b17d77e6f577cc7810bf1eeebaedc"
+      ],
+      "archive/pc/ep1/lang_en_voice.archive": [
+        1643446272,
+        "60b04cb212b029567f0bf17375394305d4d8e6850b684861b9385471ff4caa7d"
+      ],
+      "archive/pc/ep1/lang_es-es_text.archive": [
+        2301952,
+        "d33e0cddf26aa6052567db62882cd53962254212fc11f0e0e3bec93579d494aa"
+      ],
+      "archive/pc/ep1/lang_es-mx_text.archive": [
+        2289664,
+        "d0af2cdc3378fd784099ad1b6505a296e72785d6da46c79f9379305115d9d881"
+      ],
+      "archive/pc/ep1/lang_fr_text.archive": [
+        2383872,
+        "b325747a3c5eec87fe6c84c2ac02eabca84a87d9cc22eb7df073f94f2b1adc29"
+      ],
+      "archive/pc/ep1/lang_hu_text.archive": [
+        2363392,
+        "b4e6ca1a1dff6931dc8e3607c7a6a468ead3e9faedf701f6fc3491d431bbeced"
+      ],
+      "archive/pc/ep1/lang_it_text.archive": [
+        2248704,
+        "5b4516d37154995f6651c025b3e8ba6abd12c51374627389f2e991fe7329c696"
+      ],
+      "archive/pc/ep1/lang_ja_text.archive": [
+        2383872,
+        "4c5f6bd50de5fb562c207b5510ad7fb05a28dd0c3bd68aa750d204afd80a1bc7"
+      ],
+      "archive/pc/ep1/lang_ko_text.archive": [
+        2318336,
+        "15a18ed950beac92a39a12fead91a59ef190305a41be0f85453026b695de64ed"
+      ],
+      "archive/pc/ep1/lang_pl_text.archive": [
+        2306048,
+        "d18a9528a6950b571c7a65c6f816b31113ec5cdb491337c39e2c1e5503bd26ef"
+      ],
+      "archive/pc/ep1/lang_pt_text.archive": [
+        2293760,
+        "085e60baec58b88d9ea28269dc511460c9e09cfd79f878ea3ce3bb9c7a7dbbd8"
+      ],
+      "archive/pc/ep1/lang_ru_text.archive": [
+        2494464,
+        "cfce76028a11e60a5d733b162490a72e7a5d98d1c6592f073033f4fdaa5a3831"
+      ],
+      "archive/pc/ep1/lang_th_text.archive": [
+        2588672,
+        "69ee223b81642e15fa108a18f052b458d3bcf7bde6e9582791c1ae932984a5ce"
+      ],
+      "archive/pc/ep1/lang_tr_text.archive": [
+        2281472,
+        "52e7665ec4cb804bc81e43c448211ab726b4c779df38540927488309b6dad6a0"
+      ],
+      "archive/pc/ep1/lang_ua_text.archive": [
+        2551808,
+        "6cd36221ef1bfa22f607a3f5d48b7f19c60964dc2643c09cf8b627390a8caf7b"
+      ],
+      "archive/pc/ep1/lang_zh-cn_text.archive": [
+        2297856,
+        "84ac072110cac878008f3540000fae28b6836ebc86d52e33f59a93d315f65363"
+      ],
+      "archive/pc/ep1/lang_zh-tw_text.archive": [
+        2277376,
+        "4d58f6cdc68bb12a25e47128d3cc4b30b011c4eef9f7514036cd33fc7e9426d8"
+      ],
+      "r6/cache/final.redscripts": [
+        19283507,
+        "33b46aaf9c053c78314aa4a65780fad6c3df12e0272bf5856e648855cf5c5f25"
+      ],
+      "r6/cache/tweakdb.bin": [
+        44169633,
+        "c0d47b0a7916f341e0cc9668204a89e91ec0f9529057c5dbd788ccd118895d98"
+      ],
+      "r6/cache/tweakdb_ep1.bin": [
+        50376604,
+        "602f9bcf1149714998c14792c08968547791b32392faf5963bd5e7d762ff7b28"
+      ]
+    },
+    "dictionaries": [
+      [
+        "WolvenKit.Common.dll",
+        "c781d73e47d3a9a355bd51fae754fb10450c5ec4557097d8751b04137d311830"
+      ]
+    ]
+  }
+}

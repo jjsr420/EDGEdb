@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>EDGEdb · Widget dependencies</title>
+<style>/*HUD*/
+main{width:94%;max-width:1512px;margin:auto;padding:0 0 45px}
+.hud-top nav,.bar,.controls,.paging,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.hud-top nav,footer{gap:18px;font:12px var(--mono)}
+.hud-hero{display:grid;grid-template-columns:1fr auto;align-items:end;gap:14px;padding:28px 0 22px}
+.hud-hero h1{font-size:clamp(25px,3.65vw,54px);margin:8px 0 10px}
+.hud-hero p{font-size:18px;line-height:1.35;max-width:86ch}
+button,select,input,.tiny,.count{font:500 12px/1.45 var(--mono)}
+button{background:var(--panel);border:1px solid var(--edge);color:var(--label);padding:9px 14px}
+button:disabled{opacity:.45}
+button:enabled:hover{color:var(--cyan);border-color:var(--cyan)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.tile{clip-path:var(--cut);text-align:left;padding:13px 15px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;position:relative;background:var(--panel-2);border:0;border-top:2px solid var(--edge)}
+.tile:focus-visible{box-shadow:inset 0 0 0 3px var(--yellow)}
+.tile[aria-pressed=true]{background:var(--selected);border-color:var(--yellow)}
+.tile span{min-height:32px;color:var(--fg);font:700 15px/1.1 var(--body)}
+.tile strong{font:700 clamp(23px,2.5vw,36px)/1 var(--display);color:var(--tone)}
+.dual{--tone:var(--cyan)}.root-only{--tone:var(--yellow)}
+#help{padding:10px 15px;background:var(--accent-bg);border-left:2px solid var(--cyan);font-size:17px;margin:13px 0 17px;color:var(--label)}
+.controls input{flex:1 1 220px;min-width:0}.controls select{width:clamp(150px,18vw,260px)}
+.bar{justify-content:space-between;margin-top:12px}
+#rows details{margin-top:8px;background:var(--panel);border:1px solid var(--edge);padding:10px 14px}
+#rows summary{cursor:pointer;font:600 13px/1.45 var(--mono);overflow-wrap:anywhere}
+#rows .body{padding:8px 0 2px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#rows code,.tiny{font-family:var(--mono);font-size:12px}
+#rows pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel-2);padding:10px;border-left:2px solid var(--edge);font:12px/1.5 var(--mono);max-height:360px;overflow:auto}
+.tag{display:inline-block;padding:1px 7px;border:1px solid var(--tone);color:var(--tone);font:700 11px var(--mono);margin-right:6px}
+footer{margin-top:26px;justify-content:flex-start}
+@media(max-width:700px){.hud-hero{grid-template-columns:1fr}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+</style></head>
+<body><main>
+<header class="hud-top"><a class="edge-brand" id="home" href="../REPORT.html"><b>EDGE</b>CORE</a>
+<nav><a href="Classifications.html">Classifications</a><a href="Evidence.html">Evidence</a><a href="../docs/TRACE_WIDGETDEPS.md">Evidence guide ↗</a></nav></header>
+<section class="hud-hero"><div><span class="hud-label">GOG 2.51 &nbsp; / &nbsp; Stock data only &nbsp; / &nbsp; Offline</span>
+<h1>Widget <span>dependencies</span></h1><p id="intro"></p></div></section>
+<div class="stats" id="stats" aria-label="Filter by widget dependency evidence class"></div>
+<div id="help"></div>
+<div class="controls">
+<input type="search" id="search" placeholder="Search IDs, paths, owners, widget types or fields" aria-label="Search widget dependency evidence">
+<select id="cls" aria-label="Widget dependency evidence class"></select>
+<button id="clear">Clear</button><button id="text">Save text ↓</button><button id="json">Save JSON ↓</button>
+</div>
+<div class="bar"><span class="count" id="count" role="status"></span>
+<div class="paging"><button id="prev">← Back</button><span class="tiny" id="page"></span><button id="next">Next →</button></div></div>
+<section id="rows" aria-label="Widget dependency evidence"></section>
+<footer><a href="../planning/trace-widgetdeps.json" download>Complete evidence ↓</a><a href="../docs/TRACE_WIDGETDEPS.md">Guide</a><a href="../docs/CLASSIFY_RESOURCES.md">Resource classification</a><a href="Classifications.html">Classifications</a></footer>
+<div id="scope" class="tiny"></div>
+</main>
+<script type="application/json" id="evidence">/*DATA*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+const db=JSON.parse($('evidence').textContent); $('evidence').remove();
+const byID=db.byID, keys=Object.keys(byID).sort(), c=db.counts;
+const classes=['dual','root-only'], diffs=db.compiledImportSetDiffs||[];
+const names={'dual':'Item refs + compiled','root-only':'Root field only'};
+const meanings={
+ 'dual':'Direct fields in authored library items and their compiled REDpackage buffers agree on target fields and counts for every item with a buffer. One compiled buffer lists an extra supplied import; inspect the row for details.',
+ 'root-only':'A direct typed field occurs only in a widget library root package. No library item contains a reference.'
+};
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+let state={cls:'',q:'',page:0};const size=25;
+$('intro').textContent='All '+fmt(c.ids)+' missing widget dependencies are directly referenced by typed fields in stock .inkwidget packages or their animation roots. '+
+ fmt(c.idsWithItemRefs)+' IDs have matching authored and compiled item references across '+fmt(c.itemsWithTargetRefs)+' items; '+
+ fmt(c.idsRootOnly)+' animation library occurs only in a root field. All targets stay missing and no replacement is applied.'+
+ (diffs.length?' '+fmt(diffs.length)+' compiled item '+(diffs.length===1?'buffer lists':'buffers list')+' an extra supplied import; target field counts and paths still agree.':'');
+for(const x of classes){
+ const b=el('button',null,'tile '+x);b.type='button';b.setAttribute('aria-pressed','false');b.dataset.cls=x;
+ b.append(el('span',names[x]||x),el('strong',fmt(c[x==='dual'?'idsWithItemRefs':'idsRootOnly']||0)));
+ b.onclick=()=>{state.cls=state.cls===x?'':x;state.page=0;$('cls').value=state.cls;draw()};$('stats').append(b);
+}
+for(const x of [''].concat(classes)){const o=el('option',x?(names[x]||x)+' ('+fmt(c[x==='dual'?'idsWithItemRefs':'idsRootOnly']||0)+')':'All classes');o.value=x;$('cls').append(o)}
+$('scope').textContent=db.scope;
+function match(k,r,words){
+ if(state.cls&&r.cls!==state.cls)return false;
+ if(!words.length)return true;
+ const parts=[k,r.cls,r.kind,r.path||'',...(r.owners||[]).map(o=>o.path||''),
+  ...(r.authored||[]).map(w=>w.itemName||''),...(r.compiled||[]).map(w=>w.itemName||''),
+  ...Object.keys(r.widgetTypes||{}),
+  ...(r.itemFields||[]).map(f=>f.widgetType+' '+f.field+' '+f.type),
+  ...(r.rootTypedFields||[]).map(f=>f.objectType+' '+f.field+' '+f.type),
+  ...(r.root||[]).map(w=>w.objectType+' '+w.field)].join(' ').toLowerCase();
+ return words.every(w=>parts.includes(w));
+}
+function types(obj){return Object.entries(obj||{}).map(([k,v])=>k+' '+fmt(v)).join(' · ')||'none'}
+function fieldTypes(rows,key1,key2){return (rows||[]).map(f=>f[key1]+'.'+f[key2]+' '+fmt(f.authoredRefs??f.refs)).join(' · ')||'none'}
+function facts(r){
+ const lines=['Requested path · '+(r.path||'none'),
+  'Class · '+r.cls+' · kind '+r.kind+' · root slots '+fmt(r.rootSlots)+' · root field references '+fmt(r.rootBindings)+' ('+fmt(r.rootExternalRefs)+' external dependency · '+fmt(r.rootTypedRefs)+' typed root)',
+  'Root owners · '+fmt(r.ownerCount)+' · widget libraries '+fmt(r.libraryCount)+' · library items with references '+fmt(r.itemCount),
+  'Authored item references · '+fmt(r.authoredRefs)+' ('+types(r.widgetTypes)+')',
+  'Compiled item references · '+fmt(r.compiledRefs)+' ('+types(r.compiledWidgetTypes)+')',
+  'Item fields · '+fieldTypes(r.itemFields,'widgetType','field'),
+  'Typed root fields · '+fieldTypes(r.rootTypedFields,'objectType','field'),
+  'Root import flag · 4 (Soft) on every root slot'];
+ for(const d of diffs.filter(x=>(r.owners||[]).some(o=>o.key===x.owner))){
+  lines.push('Compiled import-set difference · '+d.ownerPath+' item '+fmt(d.item)+' ('+d.itemName+') lists extra supplied import '+d.compiledOnly.join(', ')+(d.authoredOnly.length?' and omits '+d.authoredOnly.join(', '):'')+'; target field counts and paths still agree');
+ }
+ lines.push('Limits · the active screen, runtime activation and visible outcome are unverified. Soft status alone does not prove optional handling or a fallback. No redirect exists.');
+ return lines;
+}
+function witnessLines(r){
+ const lines=[];
+ for(const w of r.root||[])lines.push('root · '+w.ownerPath+' · import '+w.importIndex+' · '+w.objectType+' #'+w.object+' · '+w.field+' · byte '+w.fieldOffset+' · '+w.type+' · flag '+w.flags+' (Soft)');
+ for(const w of r.authored||[])lines.push('authored · '+w.ownerPath+' · item '+w.item+' ('+(w.itemName||'')+') · '+w.widgetType+' #'+w.widget+' · '+w.field+' · '+w.type+' @'+w.offset);
+ for(const w of r.compiled||[])lines.push('compiled · '+w.ownerPath+' · item '+w.item+' ('+(w.itemName||'')+') · '+w.widgetType+' #'+w.widget+' · '+w.field+' · '+w.type+' @'+w.offset);
+ return lines;
+}
+function detailText(k,r){
+ const lines=[k,...facts(r),'','Owners:',...(r.owners||[]).map(o=>o.path||o.key),'','Witnesses:',...witnessLines(r)];
+ return lines.join('\n');
+}
+function hits(){const words=state.q.toLowerCase().split(/\s+/).filter(Boolean);return keys.filter(k=>match(k,byID[k],words))}
+function draw(){
+ const list=hits(),pages=Math.max(1,Math.ceil(list.length/size));
+ state.page=Math.min(Math.max(0,state.page),pages-1);
+ for(const b of document.querySelectorAll('.tile'))b.setAttribute('aria-pressed',String(b.dataset.cls===state.cls));
+ $('help').textContent=state.cls?(meanings[state.cls]||''):'Choose an evidence class to filter. Expand a row for root fields and every authored or compiled field witness.';
+ const start=state.page*size,page=list.slice(start,start+size);
+ $('count').textContent=list.length?fmt(start+1)+'–'+fmt(start+page.length)+' of '+fmt(list.length)+' matches':'No matches. Clear the filters to see every ID.';
+ $('page').textContent=fmt(state.page+1)+' / '+fmt(pages);
+ $('prev').disabled=state.page===0;$('next').disabled=start+size>=list.length;
+ $('text').disabled=!list.length;$('json').disabled=!list.length;
+ const box=$('rows');box.textContent='';
+ for(const k of page){
+  const r=byID[k],d=el('details'),s=el('summary');
+  s.append(el('span',names[r.cls]||r.cls,'tag '+r.cls),document.createTextNode(k+' · authored '+fmt(r.authoredRefs)+' · compiled '+fmt(r.compiledRefs)+' · '+(r.path?r.path.split('\\').slice(-2).join('\\'):'')));
+  d.append(s);const b=el('div',null,'body');
+  for(const line of facts(r))b.append(el('p',line));
+  const owners=el('pre');owners.textContent=(r.owners||[]).map(o=>o.path||o.key).join('\n');b.append(el('h3','Requesting root owners'),owners);
+  const pre=el('pre');pre.textContent=witnessLines(r).join('\n');b.append(el('h3','Root fields and field witnesses'),pre);
+  d.append(b);box.append(d);
+ }
+}
+function save(name,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+$('search').oninput=e=>{state.q=e.target.value;state.page=0;draw()};
+$('cls').onchange=e=>{state.cls=e.target.value;state.page=0;draw()};
+$('clear').onclick=()=>{state={cls:'',q:'',page:0};$('search').value='';$('cls').value='';draw()};
+$('prev').onclick=()=>{state.page--;draw()};
+$('next').onclick=()=>{state.page++;draw()};
+$('text').onclick=()=>save('EDGEdb-251-widgetdeps.txt',hits().map(k=>detailText(k,byID[k])).join('\n\n'),'text/plain');
+$('json').onclick=()=>save('EDGEdb-251-widgetdeps.json',JSON.stringify({schema:db.schema,catalog:db.catalog,snapshot:db.snapshot,generation:db.generation,selection:state,count:hits().length,results:hits().map(k=>({key:k,...byID[k]}))},null,2),'application/json');
+draw();
+</script>
+</body></html>

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>EDGEdb · Reference classifications</title>
+<style>/*HUD*/
+main{width:94%;max-width:1512px;margin:auto;padding:0 0 45px}
+.hud-top nav,.bar,.switch,.controls,.paging,.badges,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.hud-top nav,footer{gap:18px;font:12px var(--mono)}
+.hud-hero{display:grid;grid-template-columns:1fr auto;align-items:end;gap:14px;padding:28px 0 22px}
+.hud-hero h1{font-size:clamp(25px,3.65vw,54px);margin:8px 0 10px}
+.hud-hero p{font-size:18px;line-height:1.35;max-width:86ch}
+button,select,input,.tiny,.count,.btn{font:500 12px/1.45 var(--mono)}
+button,.btn{background:var(--panel);border:1px solid var(--edge);color:var(--label);padding:9px 14px;text-decoration:none}
+button:disabled{opacity:.45}
+button:enabled:hover,.btn:hover{color:var(--cyan);border-color:var(--cyan)}
+.switch{gap:0;align-self:end}
+.switch button[aria-pressed=true]{background:var(--yellow);color:var(--bg);border-color:var(--yellow)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.tile{clip-path:var(--cut);text-align:left;padding:13px 15px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;position:relative;background:var(--panel-2);border:0;border-top:2px solid var(--edge)}
+.tile:focus-visible{box-shadow:inset 0 0 0 3px var(--yellow)}
+.tile[aria-pressed=true]{background:var(--selected);border-color:var(--yellow)}
+.tile span{min-height:32px;color:var(--fg);font:700 16px/1.08 var(--body)}
+.tile strong{font:700 clamp(23px,2.5vw,36px)/1 var(--display);color:var(--tone)}
+.track{background:var(--line);height:3px}.track i{display:block;height:100%;background:var(--tone)}
+.missing{--tone:var(--label)}.risk{--tone:var(--alert)}.handled{--tone:var(--green)}.unexplained{--tone:var(--yellow)}
+.compiled,.conditional,.class,.metadata{--tone:var(--cyan)}
+#help{padding:10px 15px;background:var(--accent-bg);border-left:2px solid var(--cyan);font-size:17px;margin:13px 0 17px;color:var(--label)}
+.controls input{flex:1 1 210px;min-width:0}.controls select{width:clamp(136px,14vw,215px)}#review{width:clamp(175px,17vw,245px)}
+@media(max-width:1230px) and (min-width:591px){.controls input{flex-basis:100%}.controls select,#review{flex:1;min-width:125px}}
+.controls input,select{padding:10px 12px;max-width:100%;height:40px}
+.bar{justify-content:space-between;margin:12px 0}.paging button{padding:6px 12px}
+.count,.tiny{color:var(--dim)}
+#rows{border-top:1px solid var(--edge)}
+details{min-width:0;overflow-wrap:anywhere;border-bottom:1px solid var(--line);background:var(--sidebar)}
+details[open]{background:var(--panel);border-bottom-color:var(--edge)}
+summary{list-style:none;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,2fr);gap:22px;padding:16px 14px;align-items:start}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:var(--selected)}
+summary>span:first-child{font:500 14px/1.5 var(--mono);color:var(--cyan)}
+summary>span:first-child:before{content:'▸ ';color:var(--dim)}
+details[open] summary>span:first-child:before{content:'▾ ';color:var(--yellow)}
+small{display:block;color:var(--dim);font:11px/1.5 var(--mono);margin-top:4px}
+.badges{gap:5px}.tag{background:var(--bg);color:var(--tone);font:600 15px/1.15 var(--body);border-left:2px solid var(--tone);padding:4px 7px}
+.reason{font:500 17px/1.3 var(--body);color:var(--fg)}
+.panel{border-left:2px solid var(--cyan);margin:0 15px 15px;padding:13px 18px;background:var(--panel-2)}
+.panel h3{font-size:15px;color:var(--cyan);margin:16px 0 7px}
+.panel p{margin:5px 0;line-height:1.35}.panel code{font-size:12px;color:var(--label)}
+.panel ol{padding-left:20px;margin:0 0 12px;line-height:1.38}
+.panel li::marker{color:var(--yellow);font:11px var(--mono)}
+.panel summary{display:block;padding:9px 11px;font:12px var(--mono)}
+.panel summary:before{content:'+ '}.panel details[open] summary:before{content:'− '}
+.panel details{margin:10px 0}
+pre{padding:12px;max-height:380px;white-space:pre-wrap;overflow:auto;background:var(--bg);font:12px/1.5 var(--mono);margin:0}
+.panel a{font:12px var(--mono)}
+footer{border-top:1px solid var(--edge);padding:15px 0;margin-top:18px}
+@media(max-width:1070px){.hud-hero{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}summary{grid-template-columns:1fr 1fr}.reason{grid-column:1/-1}.tile{padding:10px 12px}.tile span{min-height:0}summary{gap:10px}}
+@media(max-width:590px){.stats{grid-template-columns:repeat(2,1fr)}.hud-top nav,footer{gap:11px}.controls{gap:6px}.controls input{flex-basis:100%}summary{grid-template-columns:minmax(0,1fr);padding:12px 9px}.panel{padding:10px;margin:0 6px 10px}.switch button{padding:8px}.hud-hero p{font-size:17px}.tile span{font-size:15px}.tile{gap:7px}.hud-label{font-size:10px}.paging{gap:6px}.paging button{padding:6px 8px}select{flex:1 1 118px;min-width:0}}
+</style></head>
+<body><main>
+<header class="hud-top"><a class="edge-brand" id="home" href="../REPORT.html"><b>EDGE</b>CORE</a>
+<nav><a id="evidenceOpen" href="Evidence.html">Six checks</a><a id="fresh" href="FreshInstall.html">Fresh install</a><a id="repairs" href="Repairs.html">Repairs</a><a id="gameplay" href="Gameplay.html">Gameplay</a><a id="guide" href="../docs/CLASSIFICATIONS.md">Evidence guide ↗</a></nav></header>
+<section class="hud-hero"><div><span class="hud-label">GOG 2.51 &nbsp; / &nbsp; Stock data only &nbsp; / &nbsp; Offline</span>
+<h1>Reference <span>classifications</span></h1><p id="intro"></p></div>
+<div class="switch" role="group" aria-label="Evidence group"><button id="resources">Resources</button><button id="records">TweakDB</button></div></section>
+<div class="stats" id="stats" aria-label="Filter by evidence flag"></div>
+<div id="help"></div>
+<div class="controls">
+<input type="search" id="search" placeholder="Search paths, IDs, owners, fields or findings" aria-label="Search references">
+<select id="review" aria-label="Review queue"></select>
+<select id="kind" aria-label="Resource type"></select>
+<select id="cohort" aria-label="Source group"></select>
+<button id="clear">Clear</button><button id="text">Save text ↓</button><button class="hud-action" id="json">Save JSON ↓</button>
+</div>
+<div class="bar"><span class="count" id="count" role="status"></span>
+<div class="paging"><button id="prev">← Back</button><span class="tiny" id="page"></span><button id="next">Next →</button></div></div>
+<section id="rows" aria-label="Classified references"></section>
+<footer id="foot"><a href="../planning/classifications.json" download>Complete index ↓</a><a href="../docs/CLASSIFY_RESOURCES.md">Loader &amp; materials</a><a href="../docs/CLASSIFY_ANIMS.md">Animations</a><a href="../docs/CLASSIFY_JSON.md">Localization</a><a href="../docs/CLASSIFY_PHYSICAL.md">World &amp; gameplay</a><a href="../docs/RE_RECORD_LOOKUP.md">TweakDB</a></footer>
+<div id="scope" class="tiny"></div>
+</main>
+<script type="application/json" id="evidence">/*DATA*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+const {index:db,proof}=JSON.parse($('evidence').textContent);
+$('evidence').remove();
+const live=location.protocol!=='file:', labels=db.labels, traces=proof['classify-imports'];
+const groups={world:'World',material:'Material',pilot:'Vendor assets',base:'Base gameplay',ep1:'EP1 gameplay',external:'Archive imports',extra:'Other checks only',overlap:'Both checks'};
+const meanings={
+ missing:'The exact ID has no file in the 57 selected archives. This includes source metadata that may never request a file.',
+ compiled:'The content has a supplied compiled counterpart. The original key remains missing.',
+ conditional:'A particular selection can use supplied data. Expand a row for its condition and coverage.',
+ handled:'A traced branch handles a missing lookup or an unavailable entry. Other callers can still be exposed.',
+ class:'These names have stored class fields. The record directory and field lookup use separate paths.',
+ risk:'A concrete dependency or selected path can lack a provider. A review flag does not prove a visible defect.',
+ metadata:'The key is retained placement source metadata. No archive import requests it as a file.',
+ unexplained:'The stored use is traceable. Current evidence does not establish how the game resolves it or whether it needs a file.'
+};
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node};
+function link(href,title){const a=el('a',title);a.href=href;return a}
+const size=20;
+const units=(n,s)=>fmt(n)+' '+s+(n===1?'':'s');
+let group,flag,hits,page;
+if(live){
+ $('home').href='/';$('evidenceOpen').href='/evidence';$('fresh').hidden=true;$('guide').hidden=true;$('repairs').href='/repairs';$('gameplay').href='/gameplay';
+ $('foot').replaceChildren(link('/api/classifications?catalog=stock251','Local classification API ↗'));
+}
+$('scope').textContent=db.scope+'  ·  '+db.snapshot.slice(0,16);
+function options(id,first,values){
+ const sel=$(id);sel.replaceChildren(new Option(first,''));
+ for(const [key,value] of values)sel.add(new Option(value,key))
+}
+function read(){
+ const p=new URLSearchParams(location.hash.slice(1));
+ group=p.get('group')==='records'||p.get('q')?.startsWith('tdb:')?'records':'resources';
+ flag=Object.hasOwn(db.counts[group].flags,p.get('flag')||'')?p.get('flag'):'';
+ const resource=group==='resources',stats=db.counts[group];
+ $('intro').textContent=resource?(stats.review.open?fmt(stats.review.open)+' IDs need review. Of those, '+fmt(stats.review.priority||0)+' have a risk with no demonstrated handling or alternative. Expand any ID for the evidence.':'Every ID is established or closed by owner decision 2026-12-23. Expand any ID for its evidence.'):'Both editions contain fields for these 24 unlisted IDs. Record lookups and individual field reads take separate paths.';
+ for(const name of ['resources','records'])$(name).setAttribute('aria-pressed',String(name===group));
+ $('stats').replaceChildren();
+ for(const [k,label] of Object.entries(labels)){
+  const count=stats.flags[k];if(!count)continue;
+  const button=el('button',null,'tile '+k),track=el('div',null,'track'),fill=el('i');
+  button.dataset.flag=k;button.title=meanings[k];button.setAttribute('aria-pressed',String(flag===k));
+  fill.style.width=Math.max(.6,100*count/stats.ids)+'%';track.append(fill);
+  button.append(el('span',label),el('strong',fmt(count)),track);
+  button.onclick=()=>{flag=flag===k?'':k;sync(false)};
+  $('stats').append(button)
+ }
+ $('help').textContent=flag?meanings[flag]+' Select the flag again to clear it.':
+  fmt(stats.ids)+' distinct '+(resource?'resource IDs':'TweakDB IDs')+'  ·  '+fmt(stats.slots)+(resource?' archive imports  ·  '+fmt(stats.fields)+' typed field uses':' record links  ·  '+fmt(stats.fields)+' fields per edition')+'  ·  Flags can overlap.';
+ options('review','All review states',Object.entries({open:'Needs review',priority:'Risk only',mixed:'Risk + other evidence',unexplained:'Unexplained',explained:'No risk flagged'}).filter(([k])=>stats.review[k]).map(([k,v])=>[k,v+' · '+fmt(stats.review[k])]));
+ options('kind','All types',Object.entries(stats.kinds).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k+' · '+fmt(n)]));
+ options('cohort','All sources',Object.entries(groups));$('cohort').hidden=!resource;
+ for(const id of ['kind','cohort','review'])$(id).value=p.get(id)||'';
+ $('search').value=p.get('q')||'';
+ filter(Math.max(0,Math.floor(Number(p.get('page'))||1)-1))
+}
+function sync(replace=true){
+ const p=new URLSearchParams();
+ for(const [key,v] of Object.entries({group,flag,q:$('search').value,review:$('review').value,kind:$('kind').value,cohort:$('cohort').value})){
+  if(v)p.set(key,v)
+ }
+ if(replace){history.replaceState(null,'','#'+p);filter(0)}
+ else location.hash=p.toString()
+}
+function filter(index){
+ const review=$('review').value,kind=$('kind').value,source=$('cohort').value,words=$('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ hits=db[group].filter(r=>{
+  if(review&&(review==='open'?r.review==='explained':r.review!==review))return false;
+  if(kind&&r.kind!==kind||flag&&!r.flags.includes(flag))return false;
+  if(group==='resources'&&source){
+   const ok=source==='external'?r.slots:source==='extra'?!r.slots:source==='overlap'?r.slots&&r.cohorts.length:r.cohorts.includes(source);
+   if(!ok)return false
+  }
+  if(!words.length)return true;
+  const s=[r.key,r.path,r.kind,r.reason,r.owner,r.field].join(' ').toLowerCase();
+  return words.every(w=>s.includes(w))
+ });
+ page=Math.min(index,Math.max(0,Math.ceil(hits.length/size)-1));draw()
+}
+
+function evidence(r){
+ const out={};
+ for(const name of r.studies){
+  const s=proof[name];
+  if(name==='classify-imports'){
+   const t=s.byID[r.key],route=t.route.map(id=>[id,...s.edges[id]]);
+   const ids=new Set([...t.slots.map(x=>x[0]),...route.map(x=>x[1])]);
+   const archives=new Set(t.slots.map(x=>x[1])),roles=new Set(t.slots.flatMap(x=>x[6].map(f=>f[4])));
+   out[name]={...t,route,columns:s.columns,owners:Object.fromEntries([...ids].map(k=>[k,s.owners[k]||null])),
+    archives:Object.fromEntries(s.archives.filter(a=>archives.has(a.id)).map(a=>[a.id,a.name])),roles:s.roles.filter(a=>roles.has(a.index))}
+  }else if(name==='fresh-install')out[name]=s.vendor.find(t=>t.key===r.key);
+  else if(name==='fresh-records')out[name]=Object.fromEntries(Object.entries(s.editions).map(([ed,x])=>[ed,x.rows.find(v=>v.id===r.id)]));
+  else if(name==='re-record-lookup')out[name]=s.targets.find(t=>t.id===r.id);
+  else if(name==='trace-remaining'&&r.group==='records')out[name]=s.recordsByID[r.key];
+  else if(name==='p4-cpo-items'||name==='p4-triage-findings')out[name]=s.records.find(t=>t.id===r.id);
+  else if(name==='owner-close-2026-12-23')out[name]={decision:s.decision,closedBy:s.closedBy,closedOn:s.closedOn,scope:s.scope};
+  else if(name==='p4-r1-atlas-consumers')out[name]={reason:s.reason,consumers:s.consumerTitles};
+  else if(name==='p4-r1-atlas-observation')out[name]={reason:s.reason,session:s.session,outcome:s.outcome,ownerVerdict:s.ownerVerdict,ownerNote:s.ownerNote};
+  else if(name==='p4-r1-proxy-gates')out[name]={reason:s.reason,session:s.session,outcome:s.outcome,ownerVerdict:s.ownerVerdict,ownerNote:s.ownerNote};
+  else if(name==='p4-r1-material-sweep')out[name]={reason:s.reason,session:s.session,outcome:s.outcome,ownerVerdict:s.ownerVerdict,ownerNote:s.ownerNote};
+  else if(name==='p4-r1-lipsync-observation')out[name]={reason:s.reason,session:s.session,outcome:s.outcome,ownerVerdict:s.ownerVerdict,ownerNote:s.ownerNote};
+  else out[name]=s.byID[r.key]
+ }
+ return out
+}
+function facts(r,e){
+ const lines=[];
+ if(r.group==='records'){
+  const refs=e['fresh-records'].ep1.references;
+  lines.push('Both editions contain '+units(r.fields,'associated field')+' and '+units(r.slots,'reference')+'. The record is absent in both directories.');
+  if(refs?.length)lines.push('Caller · '+(refs[0].label||refs[0].flat));
+  lines.push('Candidate typed getter · '+e['re-record-lookup'].getter);
+  const tr=e['trace-remaining'];
+  if(tr)lines.push('Remaining trace · '+tr.status+' · '+tr.cls+' · no listed record caller; record fields survive in both cache editions');
+ }else{
+  const t=e['classify-imports'];
+  if(t){
+   const [src,sid,n,pos,byte,mask,fields]=t.slots[0],first=fields[0];
+   lines.push('First owner · '+(t.owners[src]||src));
+   lines.push(t.archives[sid]+' · row '+n+' · import '+pos+' · byte '+byte+' · '+(mask?'Soft':'Default'));
+   lines.push('Object '+first[0]+' · '+first[1]+'.'+first[2]+' · '+t.roles.find(x=>x.index===first[4]).type+' · byte '+first[3]);
+   if(t.groups.length)lines.push('Routes from · '+t.groups.join(' / '));
+   if(t.controls)lines.push('Missing field uses with a supplied comparison in the same role and file · '+fmt(t.controls))
+  }
+  const a=e['classify-anims'],p=e['classify-physical'],v=e['fresh-install'],m=e['classify-resources'];
+  if(a?.actors)lines.push('English map · '+fmt(a.lookup.presentUses||0)+' of '+fmt(a.actors)+' actor bindings have a supplied match');
+  if(a?.mapped?.path)lines.push('Mapped file · '+a.mapped.path);
+  if(a?.revisionRows)for(const v of a.revisionRows) lines.push((v.confirmed?'Confirmed version comparison':'Version comparison without actor confirmation')+' · '+v.source+' → '+v.scene+' · actor '+v.actor+' · voice '+v.voice+' · map entry '+v.entry+' · '+v.target);
+  const wa=e['trace-inkatlas'];
+  if(wa){
+   lines.push('Direct widget atlas references · '+fmt(wa.authoredRefs)+' authored · '+fmt(wa.compiledRefs)+' compiled · '+fmt(wa.itemCount)+' items · '+fmt(wa.ownerCount)+' widget libraries');
+   if(wa.cls==='authored-only')lines.push('Compiled packageData buffer · absent in the referencing items');
+   else if(wa.authoredOnlyRefs)lines.push('Authored-only item references · '+fmt(wa.authoredOnlyRefs));
+   lines.push('Atlas field · textureAtlas (raRef:inkTextureAtlas) · root import flag 4 (Soft)')
+  }
+  const wd=e['trace-widgetdeps'];
+  if(wd){
+   lines.push('Direct widget references · '+fmt(wd.authoredRefs)+' authored · '+fmt(wd.compiledRefs)+' compiled · '+fmt(wd.itemCount)+' items · '+fmt(wd.libraryCount)+' widget libraries');
+   lines.push('Root fields · '+fmt(wd.rootSlots)+' slots · '+fmt(wd.rootBindings)+' references · '+fmt(wd.rootExternalRefs)+' external dependency · '+fmt(wd.rootTypedRefs)+' typed root · flag 4 (Soft)');
+   if(wd.itemFields.length)lines.push('Widget fields · '+wd.itemFields.map(f=>f.widgetType+'.'+f.field).join(' · '));
+   if(wd.rootTypedFields.length)lines.push('Typed root fields · '+wd.rootTypedFields.map(f=>f.objectType+'.'+f.field).join(' · '));
+  }
+  const tr=e['trace-remaining'];
+  if(tr){
+   lines.push('Remaining trace · '+tr.status+' · '+tr.cls+' · '+units(tr.bindings,'field binding')+' in '+units(tr.importSlots||0,'import slot')+' across '+units(tr.hostCount,'host owner')+(tr.groups?.length?' · groups '+tr.groups.join(' / '):''));
+   if(tr.syncSlots)lines.push('Synchronous import slots · '+fmt(tr.syncSlots));
+   if(!tr.hasReference)lines.push('No stored owner or selected slot is available. This row stays unexplained.');
+  }
+  const ap=e['trace-appearances'];
+  if(ap){
+   lines.push('Appearance owner templates · '+units(ap.ownerKeys,'template')+' · '+units(ap.fieldBindings,'field binding')+' · '+units(ap.slots,'import slot')+' · flag 4 (Soft)');
+   if(ap.appearanceEntries)lines.push('Appearance entries · '+fmt(ap.matchingEntries)+' target of '+fmt(ap.appearanceEntries)+' entries in matching owners · indices '+ap.matchingIndices.join(', '));
+   else lines.push('Appearance preset fields · headGroups[].customization[].resource only ('+units(ap.ownerKeys,'preset')+')');
+   lines.push('Appearance owner reachability · '+fmt(ap.reachableOwnerKeys)+' of '+fmt(ap.ownerKeys)+' templates · '+fmt(ap.incomingOwnerKeys)+' archive-linked · '+fmt(ap.tdbOwnerKeys)+' TweakDB-linked · '+fmt(ap.tdbRefs)+' TDB references');
+   if(!ap.reachable)lines.push('No stored archive edge or TweakDB record reaches the owner templates. The direct field binding alone places this ID in the risk queue.');
+  }
+  const tw=e['lipsync-twins'];
+  if(tw?.twin){
+   lines.push('Localized twin · '+tw.twin.path);
+   lines.push('Twin evidence · map rows '+fmt(tw.mapRows)+' · map-covered '+fmt(tw.covered)+' · revision-mapped '+fmt(tw.revision)+' · other '+fmt(tw.other));
+   if(tw.revisionExample?.path)lines.push('Revision scene · '+tw.revisionExample.path+' → map scene · '+tw.revisionExample.mapScenePath)
+  }else if(tw)lines.push('Localized twin · none at the computed path');
+  if(p)lines.push('Supplemental check · '+p.kind+' · '+units(p.uses,'stored use'));
+  if(r.physicalKind==='origin')lines.push('Placement metadata · the key is stored as a numeric placement value. No archive import requests it.');
+  if(v)lines.push(fmt(v.compiledFields)+' compiled fields · '+v.analysis.title);
+  if(m?.compiledPath)lines.push('Compiled path · '+m.compiledPath);
+  if(m?.example?.definitions?.length)lines.push('Ancestor input · '+m.example.parameter+' · '+m.example.definitions[0].path);
+  if(r.review==='mixed')lines.push('A second route or an empty result does not establish full coverage. This ID stays in the review queue.');
+  if(r.imageFileOffsets)lines.push('The numeric key occurs at '+r.imageFileOffsets.length+' byte positions in the executable. Occurrence alone does not prove a request.');
+  if(r.contentSwap)lines.push('The content filter can select another key which is also missing.')
+ }
+ return lines
+}
+function report(r,e){
+ let body=[r.path||r.key,r.key+' · '+r.pathBasis,r.flags.map(k=>labels[k]).join(' · '),r.reason,...facts(r,e)];
+ if(e?.['classify-imports']){
+  const t=e['classify-imports'];
+  body.push('Source chain',...t.route.map(([id,src])=>t.owners[src]||src),r.path||r.key)
+ }
+ return body.join('\n')
+}
+function save(name,content,mime){
+ const url=URL.createObjectURL(new Blob([content],{type:mime})),a=link(url,'');
+ a.download='EDGEdb-251-'+name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+function pack(items){
+ return {schema:db.schema,catalog:db.catalog,snapshot:db.snapshot,generation:db.generation,scope:db.scope,
+         labels,sources:db.sources,selection:location.hash.slice(1),count:items.length,results:items}
+}
+function showRow(box,r){
+ const e=evidence(r),node=el('div',null,'panel'),id=encodeURIComponent(r.key);
+ const body=el('div',null,'badges');
+ for(const k of r.flags)body.append(el('span',labels[k],'tag '+k));
+ node.append(body,el('p',r.path||'No verified path'),el('code',r.key+' · '+r.pathBasis),el('h3','Evidence'));
+ for(const text of facts(r,e))node.append(el('p',text));
+ const t=e['classify-imports'];
+ if(t){
+  const list=el('ol');
+  for(const [edge,src] of t.route){
+   const li=el('li'),title=t.owners[src]||src;
+   li.append(live?link('/#catalog=stock251&key='+encodeURIComponent(src),title):el('code',title));
+   list.append(li)
+  }
+  const tail=el('li');tail.append(el('code',r.path));list.append(tail);
+  node.append(el('h3',t.origin==='cycle'?'One source chain · cycle at start':'One source chain'),list);
+ }
+ const actions=el('div',null,'bar');
+ const code=el('details');code.append(el('summary','Inspect fields, conditions and offsets'));
+ code.ontoggle=()=>{if(code.open&&code.children.length===1)code.append(el('pre',JSON.stringify({...r,evidence:e},null,2)))};
+ actions.append(link('#group='+group+'&q='+id,'Link to this ID ↗'));
+ if(r.group==='resources')actions.append(link((live?'/evidence':'Evidence.html')+'#key='+id,'All six checks ↗'));
+ if((r.slots&&r.group==='resources')||r.group==='records'){
+  actions.append(link((live?'/repairs':'Repairs.html')+'#catalog=stock251&study='+(group==='records'?'fences':'refs')+'&q='+id,'Repair study ↗'))
+ }
+ if(live&&r.group==='resources')actions.append(link('/#catalog=stock251&key='+id,'Inspect resource ↗'));
+ if(!live)actions.append(link('FreshInstall.html#view='+(group==='records'?'records':'resources')+'&q='+encodeURIComponent(r.id||r.key),'Fresh comparison ↗'));
+ const button=el('button','Save evidence ↓');
+ button.onclick=()=>save((r.id||r.key.slice(6))+'.json',JSON.stringify(pack([{...r,evidence:e}]),null,2),'application/json');
+ actions.append(button);node.append(actions,code);box.append(node)
+}
+function draw(){
+ const first=page*size;
+ $('rows').replaceChildren();
+ $('count').textContent=hits.length?fmt(first+1)+'–'+fmt(Math.min(first+size,hits.length))+' of '+fmt(hits.length)+' matches':'No matches. Clear the filters to see every ID.';
+ $('page').textContent=fmt(page+1)+' / '+fmt(Math.max(1,Math.ceil(hits.length/size)));
+ $('prev').disabled=!page;$('next').disabled=first+size>=hits.length;
+ $('text').disabled=$('json').disabled=!hits.length;
+ for(const r of hits.slice(first,first+size)){
+  const box=el('details'),head=el('summary');
+  const title=el('span',r.path?.split('\\').pop()||r.key);
+  title.append(el('small',r.path?r.key+' · '+r.kind:'No verified name · '+r.kind));
+  const tags=el('span'),badges=el('span',null,'badges');
+  for(const k of r.flags)if(k!=='missing')badges.append(el('span',labels[k],'tag '+k));
+  tags.append(badges,el('small',group==='records'?units(r.slots,'link')+' · '+units(r.fields,'field'):
+   r.slots?units(r.slots,'import')+' · '+units(r.fields,'field')+(r.cohorts.length?' · '+r.cohorts.join(' / '):''):'Additional evidence · '+r.cohorts.join(' / ')));
+  head.append(title,tags,el('span',r.reason,'reason'));
+  box.append(head);box.ontoggle=()=>{if(box.open&&box.children.length===1)showRow(box,r)};
+  $('rows').append(box);if(hits.length===1)box.open=true
+ }
+}
+for(const id of ['resources','records'])$(id).onclick=()=>{location.hash='group='+id};
+$('clear').onclick=()=>{location.hash='group='+group};
+$('review').onchange=$('kind').onchange=$('cohort').onchange=()=>sync(false);
+$('search').oninput=()=>sync();
+function paginate(change){
+ const p=new URLSearchParams(location.hash.slice(1));p.set('page',page+change+1);location.hash=p.toString();
+ $('help').scrollIntoView({block:'start'})
+}
+$('prev').onclick=()=>paginate(-1);$('next').onclick=()=>paginate(1);
+$('json').onclick=()=>save(group+'.json',JSON.stringify(pack(hits)),'application/json');
+$('text').onclick=()=>save(group+'.txt',['EDGEdb · 2.51 · '+fmt(hits.length)+' results',db.scope,...hits.map(r=>report(r,evidence(r)))].join('\n\n'),'text/plain;charset=utf-8');
+window.addEventListener('hashchange',read);read();
+</script></body></html>
