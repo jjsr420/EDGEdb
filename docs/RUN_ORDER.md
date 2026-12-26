@@ -7,6 +7,7 @@ This is the dependency order reconstructed from the current source, saved inputs
 | Goal | Shortest path |
 |---|---|
 | Recreate all 347 application tables | [Complete rebuild guide](FULL_DATABASE.md) using `tools/rebuild.py --all` with one private backup or input pack |
+| Migrate older research data | [Repair recorded account paths and exported device IDs](REDACTION.md) before packaging or importing |
 | Explore existing local data | `python.exe -B -m edgedb catalogs` then `python.exe -B -m edgedb serve --port 8765` |
 | Build the core SQLite database | Steps 1 and 2 for each required build |
 | Use the existing saved SQLite files and JSON in a new PostgreSQL database | Step 7, after checking its input list |

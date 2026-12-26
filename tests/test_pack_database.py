@@ -36,6 +36,8 @@ class PrivatePack(unittest.TestCase):
             with closing(sqlite3.connect(self.root / f".local/{tag}-{snap}.sqlite")) as db:
                 db.execute("CREATE TABLE meta(k,v)")
                 db.execute("INSERT INTO meta VALUES ('info',?)", (json.dumps(info),))
+                db.execute("CREATE TABLE sources(stamp text)")
+                db.execute("INSERT INTO sources VALUES ('[15, 123, 0, 0]')")
                 db.commit()
 
     def put(self, name, data):
@@ -68,6 +70,26 @@ class PrivatePack(unittest.TestCase):
         changed.write_bytes(b"x" * changed.stat().st_size)
         with self.assertRaisesRegex(ValueError, "Checksum"):
             pack.verify_directory(self.target)
+
+    def test_profile_path_blocks_packing_and_original_stamp_is_untouched(self):
+        from tools.sanitize_publication import sanitize
+        path = self.put("planning/other.json", json.dumps({"note": "D:/Users/DemoOwner/Saved Games"}).encode())
+        with self.assertRaisesRegex(ValueError, "profile path"):
+            pack.create(self.root, self.output)
+        self.assertFalse(self.output.exists())
+        self.assertIn(b"DemoOwner", path.read_bytes())
+        sanitize(path.parent, apply=True)
+        source = next((self.root / ".local").glob("stock25-*.sqlite"))
+        with closing(sqlite3.connect(source)) as db:
+            db.execute("UPDATE sources SET stamp='[15, 123, 77111, 88222]'")
+            db.commit()
+        old = source.read_bytes()
+        pack.create(self.root, self.output)
+        self.assertEqual(source.read_bytes(), old)
+        pack.extract(self.output, self.target)
+        self.assertNotIn(b"DemoOwner", (self.target / "planning/other.json").read_bytes())
+        with closing(sqlite3.connect(self.target / ".local" / source.name)) as db:
+            self.assertEqual(json.loads(db.execute("SELECT stamp FROM sources").fetchone()[0]), [15, 123, 0, 0])
 
     def test_historical_stage_requires_exact_file_and_digest(self):
         self.put(".local/structures/" + pack.PINNED_STAGE, b"wrong")

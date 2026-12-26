@@ -27,7 +27,7 @@ def check_publication(manifest):
             or manifest['counts'] != reference['counts'] or manifest['totalBytes'] != reference['totalBytes']
             or hashlib.sha256(data).hexdigest() != reference['fileListSha256']):
         raise ValueError('These inputs do not match the complete publication in pg/publication.json. '
-                         'Use the matching archive and checkout.')
+                         'Use the matching archive and checkout. See docs/REDACTION.md for earlier kits.')
     return reference
 
 
@@ -76,7 +76,8 @@ def restore(args, binaries, report):
     with args.backup.open('rb') as stream:
         digest, size = pack_database.transfer(stream)
     if size != reference['backupBytes'] or digest != reference['backupSha256']:
-        raise ValueError('Wrong or incomplete PostgreSQL backup. No database changes made.')
+        raise ValueError('Wrong or incomplete PostgreSQL backup. No database changes made. '
+                         'Use the matching release. See docs/REDACTION.md for earlier kits.')
     if args.check:
         print('The complete PostgreSQL backup matches this release.')
         return

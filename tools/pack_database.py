@@ -14,6 +14,10 @@ from tempfile import TemporaryDirectory
 import time
 import zipfile
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.redact_stamps import has_stamps, sanitized_copy
 
 FORMAT = "EDGEdb-private-inputs-1"
 CATALOGS = ("stock25", "stock251")
@@ -172,6 +176,8 @@ def manifest_for(files):
 
 
 def create(source, output):
+    from tools.sanitize_publication import sanitize
+
     root = safe_base(source)
     output = Path(output).absolute()
     safe_base(output.parent)
@@ -182,6 +188,9 @@ def create(source, output):
     for name in names:
         category(name)
         stamps[name] = input_stamp(root/name, original=True)
+    if sanitize(root / "planning")["changed"]:
+        raise ValueError("Identifying Windows profile path detected. Preview tools/sanitize_publication.py "
+                         "--planning <path> and rerun it with --apply before packing. See docs/REDACTION.md.")
     total = sum(stamp[2] for stamp in stamps.values())
     print(f"Packing {len(names)} files, {total:,} bytes. Private data. Do not publish.", file=sys.stderr, flush=True)
     start = time.monotonic()
@@ -192,12 +201,20 @@ def create(source, output):
         last = 0
         with zipfile.ZipFile(temp, "x", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
             for name in names:
-                with (root/name).open("rb") as src, archive.open(name, "w", force_zip64=True) as dst:
+                source_path = root / name
+                expected = stamps[name][2]
+                if has_stamps(name):
+                    # Keep the original file identities for local game validation only.
+                    source_path = sanitized_copy(name, source_path, Path(work) / "portable.sqlite")
+                    expected = source_path.stat().st_size
+                with source_path.open("rb") as src, archive.open(name, "w", force_zip64=True) as dst:
                     digest, size = transfer(src, dst)
-                require(size == stamps[name][2] and pins.get(name, digest) == digest,
+                if has_stamps(name):
+                    source_path.unlink()
+                require(size == expected and pins.get(name, digest) == digest,
                         f"Size or pinned SHA-256 mismatch: {name}")
                 files.append(dict(path=name, bytes=size, sha256=digest))
-                done += size
+                done += stamps[name][2]
                 if done - last >= 512 << 20 or done == total:
                     last = done
                     print(f"{done*100/total:.1f}%  {done:,}/{total:,} bytes  {time.monotonic()-start:.1f}s",

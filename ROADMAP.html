@@ -1437,6 +1437,7 @@ mark{background:var(--yellow);color:var(--bg)}
 </article>
 <article id="what-to-build" data-group="Handoff" tabindex="-1"><div class="eyebrow">Handoff</div><h1>What to build</h1><ul>
 <li>For the complete publication on another computer, use <a href="docs/FULL_DATABASE.md">the full rebuild and restore instructions</a>. Take the matching private backup or input pack with the source checkout. The repository contains the verifier and table inventory.</li>
+<li>For a previous kit or an existing database, use the <a href="docs/REDACTION.md">identifier checks and migration instructions</a>. Keep active game-validation receipts separate from the portable export.</li>
 <li>For a file or dependency lookup, build one registered game version with <code>tools/rebuild.py</code>. The SQLite reader works directly on that result. <a href="CHECKPOINT.md">Current checks</a> list the counts to expect.</li>
 <li>For the web explorer, provision an empty PostgreSQL database for EDGEdb and import that catalog. <a href="pg/README.md">PostgreSQL setup</a> covers the connection, import modes and smoke tests.</li>
 <li>For the earlier runtime study, follow <a href="docs/P8_REPRODUCTION.md">P8 reproduction</a>. The four public fixtures preserve the recorded prediction outcomes. A replay uses the original snapshot and session identifiers. Keep them separate from a new scan.</li>

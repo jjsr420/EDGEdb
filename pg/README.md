@@ -39,6 +39,10 @@ tables and structures in one transaction. `--check` can be combined with `--all`
 Use the Python wrapper for the release checksum checks and post-import comparison.
 The Node loader builds secondary indexes after the bulk writes.
 
+For an older database, [audit and repair local identifiers](../docs/REDACTION.md).
+The full verifier checks the imported documents, classification evidence and
+four destination tables with file stamps.
+
 ## Load one stock catalog
 
 First run the Python scan and deepen steps in the [repository guide](../README.md).
@@ -61,7 +65,7 @@ database credentials in the environment.
 ```powershell
 $env:EDGEDB_PGHOST='localhost'; $env:EDGEDB_PGPORT='5432'
 $env:EDGEDB_PGUSER='edgedb'; $env:EDGEDB_PGDATABASE='edgedb'
-$env:EDGEDB_PGPASSWORD='<the edgedb role password>'
+$env:EDGEDB_PGPASSWORD = Read-Host 'PostgreSQL password' -MaskInput
 node etl.mjs --core-only --catalog stock251
 node api.mjs
 ```

@@ -6,7 +6,7 @@
 
 The [full database](docs/FULL_DATABASE.md) covers 32 application tables in `public` and 315 structure tables in 73 study schemas. Those 347 tables contain 129,942,874 rows. The [release inventory](pg/reference-tables.json) covers each table, both catalog splits, and fingerprints of the projected evidence. The [release checksums](pg/publication.json) identify the matching private inputs.
 
-The release test started from the 304-file source ZIP, built an empty PostgreSQL 18.3 database, then restored its backup to a separate empty database as a non-administrator owner. Both comparisons passed with identical results, including 315 structure manifest entries and eight detailed row projections. The restored database passed both catalog checks and all 133 API checks with texture previews disabled. Large tables were compared by schema and exact row counts. See [verification coverage](docs/FULL_DATABASE.md#check-the-result) for details.
+The release test verified the 304-file ZIP against a separately prepared input directory, built an empty PostgreSQL 18.3 database from those inputs and restored the backup to another empty database as a non-administrator owner. Both comparisons cover 315 structure manifest entries, eight detailed row projections and [six checks for identifying data](docs/REDACTION.md). Large tables are compared by schema and exact row counts. See [verification coverage](docs/FULL_DATABASE.md#check-the-result) for details.
 
 ## Reference counts
 

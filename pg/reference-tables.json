@@ -294,7 +294,7 @@
           "jsonb"
         ]
       ],
-      "projectionSha256": "a9d3d058310cef364bbaca2d85006dcc3d887839b31eee3a530da8974c81eb66"
+      "projectionSha256": "f138b0534c0172fd81f1abbf43b20e3eb92b340b9f56da8b5abfafc8619b765f"
     },
     {
       "schema": "public",
@@ -8634,7 +8634,7 @@
           "bigint"
         ]
       ],
-      "manifestSha256": "cc0203e30264810bc2ecec3e7a6a56e324c2d497dc99a7f54dd41594eb725847"
+      "manifestSha256": "0d57bf5b4e34db83f6b02851033ec4ba2a5f2ccbfb199b060871e34e06bb11dc"
     },
     {
       "schema": "s_repair_payloads",
@@ -8658,7 +8658,7 @@
           "text"
         ]
       ],
-      "manifestSha256": "824d0973dd84f6c3e666bddbafc39817554a67d7419ce8fb360ae2a2159db45e"
+      "manifestSha256": "b7d8f049a214ae7d9f656138cda4db9d41d09b355b08a79c9be67f402e714f52"
     },
     {
       "schema": "s_repair_payloads",
@@ -8710,7 +8710,7 @@
           "bigint"
         ]
       ],
-      "manifestSha256": "b6f9e8149c21450ef22b116a9eebdc6f0b304b808dbbe6c93740780b9cdd9f59"
+      "manifestSha256": "aebe3260c83a81a2809e14cb909992c2ddc30133932bf09f82c4b7ee7a9b3c38"
     },
     {
       "schema": "s_repair_record_names",
@@ -11146,7 +11146,7 @@
           "text"
         ]
       ],
-      "manifestSha256": "348e24aabf746cf1a8a8939a8db2050c20a6678feec6d201591adac9632c4656"
+      "manifestSha256": "bef564d8955a26d97bfedc878b7be1e46c86d794876a839ff106f177271f21bc"
     },
     {
       "schema": "s_source_gaps",
@@ -11278,7 +11278,7 @@
           "text"
         ]
       ],
-      "manifestSha256": "62f18dc9406f81f1004975d0fcc5d4357e08a6512b21155626929b664f65871e"
+      "manifestSha256": "c2cef017eb39f7da26a3071b717bcea69e0f8a573c731fa6ba5d5d752fc37dfd"
     },
     {
       "schema": "s_source_integrity",
@@ -11310,7 +11310,7 @@
           "text"
         ]
       ],
-      "manifestSha256": "427757f6213d953fdf371351cdeb5e660ddb8f7e6327461217459c4a84f7e487"
+      "manifestSha256": "6a0b84ad375efc4d64ed4ae882683d025b75d5c5e78afb04e97751c6e33a9beb"
     },
     {
       "schema": "s_tail_uses",

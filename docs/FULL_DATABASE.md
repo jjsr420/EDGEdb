@@ -13,7 +13,9 @@ There are two ways to put this database on another computer. Each requires one p
 
 Neither complete route needs the game, an editor, a live probe, or access to the computer that made the archive. Cloning the public repository alone gives you the code and the reference inventory. It cannot supply the private files.
 
-The prepared backup is **6.85 GB** and the source ZIP is **11.11 GB**. The PostgreSQL database measured **26.76 GB** immediately after the source build. These are decimal sizes. Allow additional disk space for PostgreSQL transaction logs, index construction and temporary files. The source route also needs **26.42 GB** for extraction.
+The prepared backup is approximately **6.85 GB** and the source ZIP is **11.10 GB**. The PostgreSQL database takes approximately **26.76 GB**. These are decimal sizes. Allow additional disk space for PostgreSQL transaction logs, index construction and temporary files. The source route also needs **26.36 GB** for extraction.
+
+For older copies, see [how to remove local identifiers and repack](REDACTION.md). The current kit replaces account paths with a portable profile placeholder and zeros the device and file IDs in 582 exported source stamps. The report includes six identity checks. All six should show zero flagged rows.
 
 ## Prepare the destination
 
@@ -67,7 +69,7 @@ The backup contains the application schemas and data. PostgreSQL server settings
 
 ## Route B · Build from the source pack
 
-Use this route to run the importer on another machine, examine the original normalized inputs or repeat the comparison against SQLite. The source ZIP contains 26,423,665,958 bytes before compression. Allow that much workspace for extraction in addition to space for the archive, PostgreSQL data, indexes, temporary files and transaction log. `--scratch` selects an existing directory on a drive with enough free space. When omitted, the system temporary directory is used.
+Use this route to run the importer on another machine, examine the portable study inputs or repeat the comparison against SQLite. The source ZIP contains 26,354,988,323 bytes before compression. Allow that much workspace for extraction in addition to space for the archive, PostgreSQL data, indexes, temporary files and transaction log. `--scratch` selects an existing directory on a drive with enough free space. When omitted, the system temporary directory is used.
 
 ```powershell
 npm ci --prefix pg
@@ -139,7 +141,10 @@ Open <http://127.0.0.1:8787/>. From another terminal in the repository root, run
 Keep both private files with the corresponding Git commit. [The packer](../tools/pack_database.py) selects the ETL inputs from a complete, idle study directory. It excludes game archives, binaries, saves, the PostgreSQL cluster, logs, team records and generated HTML. Planning documents may contain private study details.
 
 ```powershell
+python -B tools/sanitize_publication.py --planning 'D:\Research\EDGEdb\planning'
 python -B tools/pack_database.py create --source 'D:\Research\EDGEdb' --output 'D:\Backups\EDGEdb-full-inputs.zip'
 ```
+
+If the preview lists a change, review it and follow [the repair steps](REDACTION.md#1-preview-and-correct-the-recorded-path) before packing. Always use the portable inputs for the full release. Device and file IDs in an active game catalog are needed for local validation.
 
 The file-list fingerprint identifies a particular publication. A different study, even one with matching totals, needs its own reviewed inventory. Repacking identical input bytes preserves the file-list fingerprint even if ZIP metadata changes. The lower-level import options are documented in [the PostgreSQL guide](../pg/README.md).

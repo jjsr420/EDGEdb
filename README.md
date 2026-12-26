@@ -22,6 +22,8 @@ python -B tools/rebuild.py --all --archive 'D:\Backups\EDGEdb-full-inputs.zip'
 
 Both commands verify the result. See the [table inventory](pg/reference-tables.json) and [release checksums](pg/publication.json). The original installation and game files are unnecessary for these two routes.
 
+**Upgrading an older kit?** Follow [the redaction and migration guide](docs/REDACTION.md) to correct recorded Windows profile paths, export portable file stamps and check an existing database. Use the matching recovery files for this release.
+
 ## Build from a game folder
 
 You can rebuild the core database from one supported game installation. Each build needs Windows x64, 64-bit Python 3.12+, a matching stock game including EP1, and the two pinned DLLs from REDbridge 0.24.0. Check [the file versions, hashes and default locations](docs/TOOLCHAIN.md) first. The older `2.5_RedModFix` catalog came from a retained GOG copy. The project includes no game downloader, downgrade tool or game files.

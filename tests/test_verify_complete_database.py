@@ -104,6 +104,33 @@ class CompleteDatabaseVerification(unittest.TestCase):
         self.assertEqual(report['actual']['rows'], report['expected']['rows'])
         self.assertIn('public.edb_deep_links: catalog splits', report['errors'])
 
+    def test_identity_checks_require_all_counts_and_no_leaks(self):
+        tables = (*verify.STAMP_TABLES, *verify.DOCUMENT_TABLES)
+        rows = [['redaction', table, i, 0] for i, table in enumerate(tables, 1)]
+        source = verify.Inventory()
+        for _, table, count, _ in rows:
+            key = tuple(table.split('.'))
+            source.counts[key] = count
+            if key[0] != 'public':
+                source.manifest[key] = ['study.sqlite', count, 8192]
+        pg = deepcopy(source)
+        pg.redactions = verify.parse_rows(b'\n'.join(json.dumps(row).encode() for row in rows)).redactions
+        report = verify.compare(source, pg, require_redaction=True)
+        self.assertTrue(report['ok'])
+        self.assertEqual(len(report['identityChecks']), 6)
+        for case in ('missing', 'wrong_total', 'found'):
+            with self.subTest(case=case):
+                bad = deepcopy(pg)
+                if case == 'missing':
+                    del bad.redactions['public.edb_sources']
+                elif case == 'wrong_total':
+                    bad.redactions['s_source_files.files']['checked'] -= 1
+                else:
+                    bad.redactions['public.edb_documents']['flagged'] = 1
+                check = verify.compare(source, bad, require_redaction=True)
+                self.assertFalse(check['ok'])
+                self.assertIn('docs/REDACTION.md', check['errors'][0])
+
     def test_verifies_p8_projection_even_when_json_survives(self):
         report, _, _ = p8_report.render_outputs(public=True)
         table = 'edb_p8_predictions'

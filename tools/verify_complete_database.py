@@ -143,6 +143,7 @@ class Inventory:
     manifest: dict = field(default_factory=dict)
     schemas: set = field(default_factory=set)
     excluded: list = field(default_factory=list)
+    redactions: dict = field(default_factory=dict)
 
     def detail(self, table, row):
         self.details[table][hashlib.sha256(canonical(row).encode()).digest()] += 1
@@ -414,6 +415,27 @@ def check_reference(inv):
                 f'Incomplete catalog split on {table}')
 
 
+STAMP_TABLES = ('public.edb_sources', 's_source_files.files',
+                's_source_integrity.checks', 's_repair_payloads.done')
+DOCUMENT_TABLES = {'public.edb_documents': 'content', 'public.edb_classifications': 'evidence'}
+
+
+def redaction_sql():
+    """Report counts only, never a profile name or a device/file identifier."""
+    profile = (r'(?<![a-z0-9_])[a-z]:[\\/]+(users|documents and settings)[\\/]+'
+               r'(?!(public|default|default user|all users|%username%)([\\/]|"))[^\\/"]')
+    stamp = r'^\s*\[\s*[0-9]+\s*,\s*-?[0-9]+\s*,\s*0\s*,\s*0\s*\]\s*$'
+    for table in (*STAMP_TABLES, *DOCUMENT_TABLES):
+        if table in STAMP_TABLES:
+            problem = f"stamp IS NULL OR stamp !~ '{stamp}'"
+        else:
+            problem = f"{DOCUMENT_TABLES[table]}::text ~* '{profile}'"
+        yield f"""SELECT $cmd$SELECT json_build_array('redaction','{table}',count(*),
+                count(*) FILTER (WHERE {problem})) FROM {table}$cmd$
+            WHERE to_regclass('{table}') IS NOT NULL
+            \\gexec"""
+
+
 def verification_sql():
     # psql \gexec expands only SELECT statements. Identifiers from PostgreSQL's
     # catalog use format(%I), never string concatenation. Missing relations are
@@ -423,6 +445,7 @@ def verification_sql():
         ((n.nspname = 'public' AND left(c.relname,4) = 'edb_') OR left(n.nspname,2) = 's_')"""
     chunks = [
         "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;",
+        "SET LOCAL standard_conforming_strings = on;",
         "SET LOCAL search_path = pg_catalog;",
         "SET LOCAL extra_float_digits = 3;",
         "SELECT json_build_array('schema',nspname) FROM pg_namespace WHERE left(nspname,2)='s_';",
@@ -452,6 +475,7 @@ def verification_sql():
     columns = public_columns()
     for table in TYPED:
         query(table, 'detail', ','.join(quote(k) for k, _ in columns['public', table]))
+    chunks.extend(redaction_sql())
     chunks.append('COMMIT;')
     return '\n'.join(chunks) + '\n'
 
@@ -479,6 +503,8 @@ def parse_rows(raw):
                 typed_row(inv, name, row)
             else:
                 inv.detail(name, row)
+        elif tag == 'redaction':
+            inv.redactions[name] = {'checked': row[0], 'flagged': row[1]}
         else:
             raise ValueError('Unexpected result from PostgreSQL')
     return inv
@@ -504,7 +530,7 @@ def pg_inventory(pg_bin):
     return parse_rows(result.stdout)
 
 
-def compare(source, pg):
+def compare(source, pg, *, require_redaction=False):
     errors = []
     tables = []
     for schema, table in sorted(source.counts.keys() | pg.counts.keys() | source.manifest.keys() | pg.manifest.keys()):
@@ -550,6 +576,12 @@ def compare(source, pg):
                      {k: identity(v) for k, v in pg.catalogs.items()})
     if not catalog_match:
         errors.append('Catalog identities, generations, releases or edge counts differ')
+    if require_redaction:
+        for table in (*STAMP_TABLES, *DOCUMENT_TABLES):
+            receipt = pg.redactions.get(table)
+            count = source.counts.get(tuple(table.split('.')))
+            if not receipt or receipt['checked'] != count or receipt['flagged'] != 0:
+                errors.append(f'{table}: missing or failed identity check. See docs/REDACTION.md')
 
     def totals(inv):
         return dict(tables=len(inv.counts), rows=sum(inv.counts.values()), structureSchemas=len(inv.schemas),
@@ -560,7 +592,7 @@ def compare(source, pg):
     return dict(schema='edgedb.complete-verification.1', ok=not errors, errors=errors, tables=tables,
                 expected=totals(source), actual=totals(pg), catalogIdentityMatches=catalog_match,
                 missingSchemas=sorted(source.schemas - pg.schemas), unexpectedSchemas=sorted(pg.schemas - source.schemas),
-                excludedSources=source.excluded,
+                excludedSources=source.excluded, identityChecks=pg.redactions,
                 coverage='Exact table counts, catalog splits, columns, structure manifest, document names and byte '
                          'counts, classification projections, catalog metadata, P5/P6 join and P8 projected rows. '
                          'Large SQLite tables are checked by counts and schema, without a row-by-row content comparison.')
@@ -598,7 +630,7 @@ def main(argv=None):
                 args.save_reference.parent.mkdir(exist_ok=True, parents=True)
                 args.save_reference.write_text(json.dumps(reference, indent=2) + '\n', encoding='utf-8')
         print(f'Checking PostgreSQL against {len(source.counts)} tables...', file=sys.stderr, flush=True)
-        report = compare(source, pg_inventory(args.pg_bin))
+        report = compare(source, pg_inventory(args.pg_bin), require_redaction=True)
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         report = dict(schema='edgedb.complete-verification.1', ok=False, errors=[str(error)])
     # Keep a portable summary of the exact inputs used for this comparison.
