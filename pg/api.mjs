@@ -575,13 +575,16 @@ route('GET', '/api/tables', async (req, res) => {
       AND has_table_privilege(c.oid, 'SELECT')
     ORDER BY n.nspname, c.relname`, [CORE_TABLES]);
   const prov = await pool.query(
-    `SELECT schema_name, table_name, MIN(src_file) src_file, MIN(bytes) bytes
-     FROM edb_struct_import GROUP BY schema_name, table_name`);
+    `SELECT schema_name, table_name, src_file, bytes, rows FROM edb_struct_import`);
   const srcByFull = new Map(prov.rows.map((x) => [x.schema_name + '.' + x.table_name, x]));
   const tables = [];
   for (const x of r.rows) {
-    let rows = Math.max(0, Number(x.rows));
-    if (rows <= 0) {
+    // The structure manifest contains exact COPY counts, including empty
+    // studies. A fresh restore has no planner estimates yet. Recounting all
+    // 100M+ study rows here can time out the first library request.
+    const p = srcByFull.get(x.schema + '.' + x.table);
+    let rows = Number(p?.rows ?? x.rows);
+    if (p?.rows == null && rows <= 0) {
       // Planner estimate is 0: either truly empty, never analyzed, or stats frozen before
       // rows landed (exactly what happened to edb_meta). Exact-count so the catalogue
       // never shows an empty number for a table that has data.
@@ -592,7 +595,6 @@ route('GET', '/api/tables', async (req, res) => {
         continue; // unreadable or vanished table: leave it out of the catalogue
       }
     }
-    const p = srcByFull.get(x.schema + '.' + x.table);
     tables.push({
       schema: x.schema, table: x.table,
       rows,

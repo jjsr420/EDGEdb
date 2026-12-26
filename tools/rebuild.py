@@ -100,7 +100,12 @@ def run(args, home=HOME):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if '--all' in sys.argv[1:]:
+        from tools.full_database import main as complete
+        return complete(sys.argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__, epilog=(
+        'For the complete PostgreSQL publication, use --all --archive EDGEdb-full-inputs.zip '
+        'or --all --source DIR. See --all --help for options.'))
     parser.add_argument("--game-root", type=Path, required=True, help="Folder containing bin, archive and r6")
     parser.add_argument("--bridge", help="REDbridge 0.24.0 directory or executable (default EDGEDB_REDBRIDGE)")
     parser.add_argument("--catalog", choices=CATALOGS.values(), help="Require a specific catalog (default auto)")

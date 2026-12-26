@@ -533,6 +533,14 @@ Open `http://127.0.0.1:8787/` (or `/explore`) for the explorer, and `http://127.
   Restart `api.mjs` with the normal environment variables above; credentials come from the
   environment only.
 
+## Complete database recovery
+
+The [recovery guide](../docs/FULL_DATABASE.md) covers the full import and backup restore.
+The first request to `/api/tables` could time out while counting more than 100 million
+study rows before PostgreSQL had gathered statistics. The endpoint now reads each
+study's exact import count from `edb_struct_import`. The API test compares the listing
+with those recorded counts. The table groups and SELECT privilege filter are unchanged.
+
 ## Rules for future edits
 
 - Keep the database read-only for UI code: no new write endpoints and no DB/ETL/schema changes

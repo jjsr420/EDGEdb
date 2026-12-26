@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { options, withInputs, load } from './etl.mjs';
-import { predictionRows } from './etl-extras.mjs';
+import { predictionRows, readJson } from './etl-extras.mjs';
 
 function fixture(t) {
   const root = mkdtempSync(path.join(import.meta.dirname, '.etl-fixture-'));
@@ -71,6 +71,7 @@ function sink() {
     query(sql, args) {
       if (typeof sql === 'string') {
         queries.push([sql, args]);
+        if (sql.startsWith('SELECT to_regclass')) return Promise.resolve({ rows: [{ target: null }] });
         return Promise.resolve({ rows: [] });
       }
       const table = sql.text.split(' ')[1];
@@ -84,7 +85,7 @@ function sink() {
 
 async function importFixture(root, ...args) {
   const db = sink();
-  await withInputs(root, options(args), jobs => load(db, jobs));
+  await withInputs(root, options(args), (jobs, opts) => load(db, jobs, opts));
   return db;
 }
 
@@ -222,4 +223,111 @@ test('unexpected import failure rolls back the whole request', async () => {
   assert.equal(db.queries[0][0], 'BEGIN');
   assert.equal(db.queries.at(-1)[0], 'ROLLBACK');
   assert.ok(!db.queries.some(([sql]) => sql === 'COMMIT'));
+});
+
+test('--all selects both catalogs, deep and every study, rejects missing and conflicting inputs', async t => {
+  const opts = options(['--all', '--check']);
+  assert.deepEqual(opts.catalogs, ['stock251', 'stock25']);
+  assert.deepEqual(opts.deep, opts.catalogs);
+  for (const layer of ['all', 'classifications', 'p6', 'p7', 'docs', 'typed', 'structures', 'check'])
+    assert.equal(opts[layer], true, layer);
+  for (const args of [['--catalog', 'stock251'], ['--core-only'], ['--skip-p6'], ['--docs']])
+    assert.throws(() => options(['--all', ...args]), /--all/);
+  const root = fixture(t);
+  catalog(root, 'stock251');
+  await rejectBeforeConnection(root, ['--all'], /stock25\.json/);
+  catalog(root, 'stock25');
+  await rejectBeforeConnection(root, ['--all'], /classifications\.json/);
+});
+
+test('--all refuses an occupied destination before creating any tables and defers secondary indexes', async () => {
+  const db = sink();
+  const query = db.query;
+  db.query = (sql, args) => sql.includes('pg_catalog.pg_tables')
+    ? { rows: [{ schemaname: 'public', tablename: 'edb_names' }] } : query(sql, args);
+  const jobs = [client => client.query('COPY fixture')];
+  await assert.rejects(load(db, jobs, options(['--all'])), /fresh target/);
+  assert.ok(!db.queries.some(([sql]) => /CREATE TABLE|COPY fixture/.test(sql)));
+  assert.equal(db.queries.at(-1)[0], 'ROLLBACK');
+  const fresh = sink();
+  await load(fresh, jobs, options(['--all']));
+  const statements = fresh.queries.map(([q]) => q);
+  const firstIndex = statements.findIndex(q => q.includes('CREATE INDEX'));
+  assert.ok(firstIndex > statements.indexOf('COPY fixture'));
+  assert.equal(statements.at(-1), 'COMMIT');
+});
+
+test('--all streams both snapshots, both ledgers, all study projections and the document store in one transaction', async t => {
+  const root = fixture(t);
+  catalog(root, 'stock251');
+  catalog(root, 'stock25');
+  // P6 and P7 use the same projection names in SQLite and PostgreSQL.
+  const schema = readFileSync(path.join(import.meta.dirname, 'schema.sql'), 'utf8');
+  const tables = [...schema.matchAll(/CREATE TABLE IF NOT EXISTS (edb_(?:scene|quest|world)\w*) \(([^)]+)\)/g)];
+  assert.equal(tables.length, 14);
+  for (const [file, prefix] of [['p6/scenes', 'scene'], ['p6/quests', 'quest'], ['p7/world', 'world']]) {
+    const target = path.join(root, '.local', file + '.sqlite');
+    mkdirSync(path.dirname(target), { recursive: true });
+    const db = new DatabaseSync(target);
+    for (const [, table, columns] of tables) {
+      if (!table.startsWith('edb_' + prefix)) continue;
+      const name = table.replace(/^edb_(?:scene_|quest_|world_)?/, '');
+      const values = columns.split(',').map(() => 1).join(',');
+      db.exec(`CREATE TABLE ${name} (${columns}); INSERT INTO ${name} VALUES (${values});`);
+    }
+    db.close();
+  }
+  const study = new DatabaseSync(path.join(root, '.local/structures/small.sqlite'));
+  study.exec('CREATE TABLE entries (ref TEXT); INSERT INTO entries VALUES (1)');
+  study.close();
+  const pins = { catalog: 'stock251', snapshot: 'c'.repeat(64), generation: 'd'.repeat(64) };
+  const writeReport = (file, data) =>
+    writeFileSync(path.join(root, 'planning', file + '.json'), JSON.stringify({ ...pins, ...data }));
+  writeReport('classifications', { resources: [{ key: 'file' }], records: [{ key: 'record' }] });
+  writeReport('p5-motion-index', { pairs: [{ set: 'one', pair: 0, timeline: { events: [{ index: 0 }] } }] });
+  writeReport('p6-anim-join', { edges: [{ sceneKey: 'scene', animsetKey: 'one' }] });
+  writeReport('p8-exit', {
+    schema: 'edgedb.p8-exit.1', allChecksPassed: true,
+    counts: { totalPredictions: 1, runtimeClaimsMadeCount: 0 },
+    predictions: [{ id: 'one', kind: 'probe', label: 'unobserved', runtimeClaimMade: false, sessionId: null }],
+  });
+  const db = await importFixture(root, '--all');
+  for (const name of ['edb_edges', 'edb_deep_result', 'edb_deep_links'])
+    assert.deepEqual(db.copies[name].trim().split('\n').map(line => line.split('\t')[0]), ['stock251', 'stock25']);
+  for (const name of [...tables.map(t => t[1]), 'edb_classifications', 'edb_p5_events',
+    'edb_anim_join_edges', 'edb_p8_predictions', '"s_small"."entries"']) assert.ok(db.copies[name], name);
+  assert.equal(db.queries.filter(([sql]) => sql.startsWith('INSERT INTO edb_documents')).length, 4);
+  assert.equal(db.queries.filter(([sql]) => sql === 'COMMIT').length, 1);
+  writeReport('classifications', { generation: 'f'.repeat(64), resources: [{ key: 'file' }], records: [{ key: 'record' }] });
+  await rejectBeforeConnection(root, ['--all'], /Mismatched classifications/);
+});
+
+test('structures preserve binary, empty blobs, NULL, integer and real columns', async t => {
+  const root = fixture(t);
+  const lite = new DatabaseSync(path.join(root, '.local/structures/raw.sqlite'));
+  lite.exec(`CREATE TABLE data (bytes BLOB, num INTEGER, x REAL, label TEXT);
+    INSERT INTO data VALUES (x'00095cff', 9223372036854775807, 0.125, '001');
+    INSERT INTO data VALUES (x'', NULL, NULL, NULL);
+    INSERT INTO data VALUES (NULL, NULL, NULL, NULL);
+    CREATE TABLE route (n INTEGER, condition INTEGER, unequip INTEGER, optional INTEGER);
+    INSERT INTO route VALUES (42, '["269265175986"]', '[]', NULL);`);
+  lite.close();
+  const db = await importFixture(root, '--structures');
+  assert.ok(db.queries.some(([sql]) => sql.includes('"bytes" bytea,"num" bigint,"x" double precision,"label" text')));
+  assert.ok(db.queries.some(([sql]) => sql.includes('"n" bigint,"condition" text,"unequip" text,"optional" bigint')));
+  assert.equal(db.copies['"s_raw"."data"'],
+    '\\\\x00095cff\t9223372036854775807\t0.125\t001\n\\\\x\t\\N\t\\N\t\\N\n\\N\t\\N\t\\N\t\\N\n');
+  writeFileSync(path.join(root, '.local/structures/5df5819d18a742a99a26dd2c883c9f56.impact.stage.sqlite'), 'partial');
+  await rejectBeforeConnection(root, ['--structures'], /Unrecognized retained/);
+});
+
+test('document and reserialized evidence preserve unquoted large integers and quoted non-finite labels', async t => {
+  const root = fixture(t);
+  const raw = '{"id":18446744073709551615,"value":"+Infinity"}';
+  const file = path.join(root, 'planning/records.json');
+  writeFileSync(file, raw);
+  assert.equal(JSON.stringify(readJson(file, true)), raw);
+  const db = await importFixture(root, '--docs');
+  const [, args] = db.queries.find(([sql]) => sql.startsWith('INSERT INTO edb_documents'));
+  assert.deepEqual(args, ['records', 'planning/records.json', Buffer.byteLength(raw), raw]);
 });

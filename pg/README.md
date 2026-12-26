@@ -26,6 +26,19 @@ are additional imports.
 
 Use Node 24+ with built-in `node:sqlite`. Run `npm ci` in this folder for the locked dependencies.
 
+## Load the complete publication
+
+The [recovery guide](../docs/FULL_DATABASE.md) describes the verified backup and
+source archive workflows. From the repository root, use `python -B tools/rebuild.py
+--all --source <unpacked-directory>` to verify all 304 inputs, load the database
+and check the result. Use a new target with no `public.edb_*` or `s_*` study tables.
+
+The underlying `node etl.mjs --all` command in `pg/` reads both catalogs and
+ledgers, the P6 and P7 databases, classifications, planning documents, typed
+tables and structures in one transaction. `--check` can be combined with `--all`.
+Use the Python wrapper for the release checksum checks and post-import comparison.
+The Node loader builds secondary indexes after the bulk writes.
+
 ## Load one stock catalog
 
 First run the Python scan and deepen steps in the [repository guide](../README.md).
@@ -83,7 +96,8 @@ when all local evidence is available, run `node etl.mjs` and then
 `node etl.mjs --docs --typed --deep --structures`. A core refresh preserves
 previously imported studies. Keep related studies and catalog snapshots together.
 
-`--structures` reports and excludes unfinished `*.stage.sqlite` files and stock
+`--structures` excludes unfinished `*.stage.sqlite` files except the one
+retained impact extract, whose exact name and SHA-256 are pinned. It also skips stock
 snapshot filenames that belong directly under `.local/`. Other empty or invalid
 study files stop the import. The loader acquires a transaction lock to serialize
 concurrent imports into the same database. Large tables report progress every
@@ -178,6 +192,8 @@ at `/console` and `/ui`.
 - `GET /api/world/sectors?k=` · `GET /api/world/sector/:k` (with descriptors + variant sample)
 - `GET /api/tables` — the 32 canonical `edb_*` tables from `schema.sql` / `schema-extras.sql`
   (group `core`) plus the imported `s_*` structure tables (group `structures`), with row counts.
+  Structure counts come directly from `edb_struct_import`, including zero-row studies.
+  Other counts use planner estimates with an exact count when the estimate is absent or zero.
   Other objects in `public` (migration or side tables) are skipped, and tables without SELECT
   privilege for the API role are left out.
 - `GET /api/table/:schema/:table?...` — generic paged/filterable/sortable access to any table

@@ -6,6 +6,7 @@ Start with [the rebuild instructions](README.md#build-from-a-game-folder) and [t
 
 ## What to build
 
+* For the complete publication on another computer, use [the full rebuild and restore instructions](docs/FULL_DATABASE.md). Take the matching private backup or input pack with the source checkout. The repository contains the verifier and table inventory.
 * For a file or dependency lookup, build one registered game version with `tools/rebuild.py`. The SQLite reader works directly on that result. [Current checks](CHECKPOINT.md) list the counts to expect.
 * For the web explorer, provision an empty PostgreSQL database for EDGEdb and import that catalog. [PostgreSQL setup](pg/README.md) covers the connection, import modes and smoke tests.
 * For the earlier runtime study, follow [P8 reproduction](docs/P8_REPRODUCTION.md). The four public fixtures preserve the recorded prediction outcomes. A replay uses the original snapshot and session identifiers. Keep them separate from a new scan.

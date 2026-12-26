@@ -6,6 +6,7 @@ This is the dependency order reconstructed from the current source, saved inputs
 
 | Goal | Shortest path |
 |---|---|
+| Recreate all 347 application tables | [Complete rebuild guide](FULL_DATABASE.md) using `tools/rebuild.py --all` with one private backup or input pack |
 | Explore existing local data | `python.exe -B -m edgedb catalogs` then `python.exe -B -m edgedb serve --port 8765` |
 | Build the core SQLite database | Steps 1 and 2 for each required build |
 | Use the existing saved SQLite files and JSON in a new PostgreSQL database | Step 7, after checking its input list |
@@ -162,9 +163,9 @@ Select each group independently. For example, run `node pg/etl.mjs --deep --cata
 | `--p8` | `planning/p8-exit.json` | `edb_p8_predictions` |
 | `--typed` | `planning/p5-motion-index.json`, `planning/p6-anim-join.json` and `planning/p8-exit.json` | P5 motion tables, P6 animation join and P8 predictions |
 | `--deep` | Matching `.local/deep/*.sqlite` ledgers verified against `info.deep.ledger` | `edb_deep_result`, `edb_deep_links` and `edb_deep_progress` |
-| `--structures` | Top-level study databases in `.local/structures`. The importer excludes `*.stage.sqlite` and stock snapshot files, and rejects empty studies and duplicate schema names. | Per-file `s_*` schemas and `edb_struct_import` |
+| `--structures` | Top-level study databases in `.local/structures`. The importer keeps one impact extract by digest and excludes other stages and misplaced stock snapshots. | Per-file `s_*` schemas and `edb_struct_import` |
 
-`--catalog` alone leaves the classification, P6 and P7 requirements in place for a regular import. For a complete historical archive, run `node pg/etl.mjs` first, then `node pg/etl.mjs --docs --typed --deep --structures`. Review the inputs with `--check` before each pass. Keep experimental copies in a separate folder. `EDGEDB_DATA_ROOT` selects the parent of `.local` and `planning` in the Node importer. The Python wrapper always uses its own checkout.
+`--catalog` alone leaves the classification, P6 and P7 requirements in place for a regular import. `node pg/etl.mjs --all` selects every layer in one transaction on an empty target. Use the [full Python wrapper](FULL_DATABASE.md) for release checks and final verification. `EDGEDB_DATA_ROOT` selects the parent of `.local` and `planning` in the Node importer. The Python wrapper sets it to the verified input root for a full build or the current checkout for a game scan.
 
 ### Verify the data
 

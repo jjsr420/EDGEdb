@@ -14,6 +14,8 @@ const DEFAULT_ROOT = path.resolve(HERE, '..');
 const BUILDS = { stock251: '3.0.5832351', stock25: '3.0.5813403' };
 const STOCK = Object.keys(BUILDS);
 const HELP = `Usage: node pg/etl.mjs [--check] [--catalog stock251] [--catalog stock25]
+  --all          Full rebuild in a fresh target. Both stock catalogs, both deep
+                 ledgers, classifications, P6, P7 and all extras are required.
   --core-only    Import only the selected deepened catalogs (default both).
   No mode flag   Import catalogs, classifications, P6 and P7. To omit layers use
                  --skip-catalogs, --skip-classifications, --skip-p6, --skip-p7.
@@ -24,7 +26,7 @@ Use EDGEDB_DATA_ROOT for a directory containing .local/ and planning/.
 See pg/README.md for the PostgreSQL environment variables.`;
 
 export function options(argv) {
-  const flags = ['help', 'check', 'core-only', 'skip-catalogs', 'skip-classifications',
+  const flags = ['help', 'check', 'all', 'core-only', 'skip-catalogs', 'skip-classifications',
     'skip-p6', 'skip-p7', 'docs', 'typed', 'p8', 'deep', 'structures'];
   const { values: v } = parseArgs({ args: argv, options: {
     ...Object.fromEntries(flags.map(name => [name, { type: 'boolean' }])),
@@ -34,17 +36,20 @@ export function options(argv) {
   if (catalogs.some(c => !STOCK.includes(c))) throw Error('Use --catalog stock25 or --catalog stock251.');
   const extras = v.docs || v.typed || v.p8 || v.deep || v.structures;
   const skips = flags.some(name => name.startsWith('skip-') && v[name]);
+  if (v.all && (v.catalog || extras || skips || v['core-only']))
+    throw Error('--all requires both catalogs and all layers. Only --check can be combined with it.');
   if ((extras && v['core-only']) || ((extras || v['core-only']) && skips))
     throw Error('Select one mode: --core-only, regular import with optional --skip-* flags, or extras.');
   if (v.catalog && (v['skip-catalogs'] || (extras && !v.deep)))
     throw Error('--catalog selects core catalogs or --deep ledgers only.');
   const regular = !v['core-only'] && !extras;
   return {
+    all: v.all,
     catalogs: !extras && !v['skip-catalogs'] ? catalogs : [],
     classifications: regular && !v['skip-classifications'],
     p6: regular && !v['skip-p6'], p7: regular && !v['skip-p7'],
-    docs: v.docs, typed: v.typed, p8: v.p8, structures: v.structures,
-    deep: v.deep ? catalogs : [], check: v.check, help: v.help,
+    docs: v.all || v.docs, typed: v.all || v.typed, p8: v.p8, structures: v.all || v.structures,
+    deep: v.all || v.deep ? catalogs : [], check: v.check, help: v.help,
   };
 }
 
@@ -128,8 +133,7 @@ function catalogJob(db, catalog, info, meta) {
   };
 }
 
-function classificationJob(plan, snapshot) {
-  const data = readJson(path.join(plan, 'classifications.json'));
+function classificationJob(data, snapshot) {
   if (data.catalog !== 'stock251' || !data.resources?.length || !data.records?.length ||
       (snapshot && snapshot !== data.snapshot))
     throw Error('Invalid or mismatched classifications.json. Use --core-only for a fresh catalog.');
@@ -156,16 +160,16 @@ export async function withInputs(root, opts, run) {
   const plan = path.join(root, 'planning');
   const databases = [];
   const jobs = [];
-  function open(file) {
+  function open(file, immutable = false) {
     if (!statSync(file, { throwIfNoEntry: false })?.size) throw Error(`Missing or empty SQLite file: ${file}`);
-    const db = new DatabaseSync(file, { readOnly: true });
+    const db = new DatabaseSync(immutable ? pathToFileURL(file).href + '?immutable=1' : file, { readOnly: true });
     databases.push(db);
     db.exec('BEGIN');
     return db;
   }
   try {
     let stock251;
-    for (const catalog of [...opts.catalogs, ...opts.deep]) {
+    for (const catalog of new Set([...opts.catalogs, ...opts.deep])) {
       const pointer = path.join(local, catalog + '.json');
       const { snapshot, schema } = readJson(pointer);
       if (schema !== 1 || !/^[0-9a-f]{64}$/.test(snapshot)) throw Error(`Invalid catalog pointer: ${pointer}`);
@@ -181,38 +185,60 @@ export async function withInputs(root, opts, run) {
         throw Error(`Run python -m edgedb deepen ${catalog} <game-root> before importing ${file}`);
       if (catalog === 'stock251') stock251 = snapshot;
       log(`checking ${catalog}: ${snapshot}`);
-      if (opts.deep.length) {
+      if (opts.catalogs.includes(catalog)) jobs.push(catalogJob(db, catalog, info, meta));
+      if (opts.deep.includes(catalog)) {
         const ledger = await deepFile(local, catalog, info.deep.ledger);
         jobs.push(tableJob(open(ledger), deepTables, catalog,
           { result: info.deep.checked, links: info.deep.imports, progress: info.sources }));
-      } else {
-        jobs.push(catalogJob(db, catalog, info, meta));
       }
     }
-    if (opts.classifications) jobs.push(classificationJob(plan, stock251));
+    let classifications;
+    if (opts.classifications) {
+      classifications = readJson(path.join(plan, 'classifications.json'), true);
+      jobs.push(classificationJob(classifications, stock251));
+    }
     if (opts.p6) {
       jobs.push(tableJob(open(path.join(local, 'p6', 'scenes.sqlite')), SCENES));
       jobs.push(tableJob(open(path.join(local, 'p6', 'quests.sqlite')), QUESTS));
     }
     if (opts.p7) jobs.push(tableJob(open(path.join(local, 'p7', 'world.sqlite')), WORLD));
     if (opts.docs) jobs.push(documentJob(plan));
-    if (opts.typed || opts.p8) jobs.push(typedJob(plan, { p8Only: !opts.typed }));
-    if (opts.structures) jobs.push(structureJob(local, open));
+    if (opts.typed || opts.p8) jobs.push(typedJob(plan, { p8Only: !opts.typed, classifications }));
+    if (opts.structures) jobs.push(await structureJob(local, open));
     if (!jobs.length) throw Error('No layers selected for import.');
-    await run(jobs);
+    await run(jobs, opts);
   } finally {
     for (const db of databases) db.close();
   }
 }
 
-export async function load(client, jobs) {
+export async function load(client, jobs, { all = false } = {}) {
   await client.query('BEGIN');
   try {
     // A second loader must not interleave its DELETE/COPY with this one.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('edgedb.etl'))");
-    for (const sql of ['schema.sql', 'schema-extras.sql'])
-      await client.query(readFileSync(path.join(HERE, sql), 'utf8'));
+    await client.query('SET LOCAL search_path TO public');
+    if (all) {
+      const existing = await client.query(`SELECT schemaname, tablename FROM pg_catalog.pg_tables
+        WHERE (schemaname='public' AND left(tablename,4)='edb_') OR left(schemaname,2)='s_' LIMIT 1`);
+      if (existing.rows.length)
+        throw Error('--all requires a fresh target. Existing EDGEdb or structure tables found.');
+    }
+    // Keep primary keys in place. Build new secondary indexes in bulk after
+    // COPY without dropping or changing existing indexes on partial reloads.
+    const indexes = [];
+    for (const sql of ['schema.sql', 'schema-extras.sql']) {
+      const ddl = readFileSync(path.join(HERE, sql), 'utf8');
+      await client.query(ddl.replace(/^CREATE INDEX IF NOT EXISTS [^;]+;/gm, statement => {
+        indexes.push(statement);
+        return '';
+      }));
+    }
     for (const job of jobs) await job(client);
+    for (const statement of indexes) {
+      log('Ensuring index ' + statement.split(/\s+/)[5]);
+      await client.query(statement);
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -241,7 +267,7 @@ async function main() {
       });
       await client.connect();
       try {
-        await load(client, jobs);
+        await load(client, jobs, opts);
         log('ETL complete');
       } finally {
         await client.end();

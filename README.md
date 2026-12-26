@@ -7,6 +7,21 @@ Stock results describe files on disk. [The P8 study](docs/P8_REPRODUCTION.md) se
 
 [Script order](docs/RUN_ORDER.md) · [Tool versions and game provenance](docs/TOOLCHAIN.md) · [149 study guides](docs/STUDY_INDEX.md) · [Handoff](HANDOFF.md) · [Reference counts](CHECKPOINT.md)
 
+## Recreate the complete database
+
+The complete application database contains **347 tables and 129,942,874 rows** across both game versions and the historical studies. Use the [full database guide](docs/FULL_DATABASE.md) to prepare an empty PostgreSQL database and configure the connection. Choose **one** matching private input file. These files contain historical research data and are distributed separately from the public code.
+
+```powershell
+# Restore the prepared PostgreSQL database
+python -B tools/rebuild.py --all --backup 'D:\Backups\EDGEdb-complete.pgarchive'
+
+# Or rebuild every table from the original SQLite and JSON inputs
+npm ci --prefix pg
+python -B tools/rebuild.py --all --archive 'D:\Backups\EDGEdb-full-inputs.zip'
+```
+
+Both commands verify the result. See the [table inventory](pg/reference-tables.json) and [release checksums](pg/publication.json). The original installation and game files are unnecessary for these two routes.
+
 ## Build from a game folder
 
 You can rebuild the core database from one supported game installation. Each build needs Windows x64, 64-bit Python 3.12+, a matching stock game including EP1, and the two pinned DLLs from REDbridge 0.24.0. Check [the file versions, hashes and default locations](docs/TOOLCHAIN.md) first. The older `2.5_RedModFix` catalog came from a retained GOG copy. The project includes no game downloader, downgrade tool or game files.
@@ -171,4 +186,4 @@ npm run check:roadmap
 
 This checkout contains the code, public study guides and a redacted P8 evidence set. It excludes the original `.local/` databases, `artifacts/` reports, `planning/` archive, private session logs and binaries. Links to generated outputs in older status pages and readers require those local files.
 
-A game folder can reproduce the core graph. Historical classifications also depend on saved comparisons, observations and review decisions. Snapshot identifiers can differ across machines. [The run order](docs/RUN_ORDER.md) separates the catalog build, optional indexes, historical studies and database imports. [The checkpoint](CHECKPOINT.md) lists comparable counts.
+A game folder can reproduce the core graph. Historical classifications depend on saved comparisons, observations and review decisions. The [private input pack](docs/FULL_DATABASE.md) preserves these inputs for a complete rebuild. Snapshot identifiers can differ across new scans. [The run order](docs/RUN_ORDER.md) separates the catalog build, optional indexes, historical studies and database imports. [The checkpoint](CHECKPOINT.md) lists comparable counts.

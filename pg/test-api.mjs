@@ -239,12 +239,21 @@ await check('table-like-repeated', '/api/table/s_p4_records/owner?eq_s=0&like_na
   (b) => (b.rows?.length >= 5 && b.rows.some((r) => /ArasakaTower|arasaka_tower/i.test(r.name)) ? null : 'repeated like filter failed'));
 await check('table-like-literal', '/api/table/s_p4_records/owner?eq_s=0&like_name=%25&limit=3',
   (b) => (b.total === 0 && b.rows?.length === 0 ? null : 'wildcard should match literally'));
+const importedCounts = new Map();
+await check('tables-import-counts', '/api/table/public/edb_struct_import?limit=500', (b) => {
+  for (const row of b.rows || [])
+    importedCounts.set(row.schema_name + '.' + row.table_name, Number(row.rows));
+  if (importedCounts.size < 300) return 'missing structure counts';
+});
 await check('tables-index', '/api/tables', (b) => {
   const tables = b.tables || [];
   const core = tables.filter((t) => t.group === 'core');
   const structures = tables.filter((t) => t.group === 'structures');
   if (core.length !== 32) return `expected 32 canonical core tables, got ${core.length}`;
   if (structures.length < 300) return `expected 300+ structure tables, got ${structures.length}`;
+  const listed = new Map(structures.map(t => [t.schema + '.' + t.table, t.rows]));
+  for (const [table, count] of importedCounts)
+    if (listed.get(table) !== count) return `structure count mismatch for ${table}`;
   if (core.length + structures.length !== tables.length) return 'unexpected table group in index';
   if (!core.every((t) => t.schema === 'public' && /^edb_/.test(t.table))) return 'core entry outside public.edb_*';
   if (!core.some((t) => t.table === 'edb_classifications') || !core.some((t) => t.table === 'edb_names')) return 'canonical tables missing';

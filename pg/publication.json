@@ -1,0 +1,20 @@
+{
+  "format": "EDGEdb-private-inputs-1",
+  "fileCount": 304,
+  "totalBytes": 26423665958,
+  "counts": {
+    "deep": 2,
+    "p6": 2,
+    "p7": 1,
+    "catalogs": 2,
+    "pointers": 2,
+    "structures": 73,
+    "planning": 222
+  },
+  "fileListSha256": "61f8b77868b6fb9260b085763a64c4de6aa1612a683ed96076085b6f703036f9",
+  "archiveBytes": 11114508677,
+  "archiveSha256": "910a3aaba6f806e67b9bb6e3fd55b4001c41c7e93a31ceb14f0fa91c66298851",
+  "referenceSha256": "c4d9e41cc56c8ef82ee763202ccb279001a0030366654070e9bf1550ef12b357",
+  "backupBytes": 6849762901,
+  "backupSha256": "627c06a2a97a67f3ef6085c506dc7a10627b2d7ace3254e3d841fd7e2c556fe4"
+}

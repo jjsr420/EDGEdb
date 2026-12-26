@@ -5,6 +5,7 @@ Choose the smallest set of tools for the result you need. The versions in the la
 | Task | Required inputs | Recorded versions |
 | --- | --- | --- |
 | Run the synthetic demo, read an existing SQLite catalog or [reproduce the P8 report](P8_REPRODUCTION.md) | Python 3.12+ with its standard library, including SQLite | Python 3.14.0, SQLite 3.50.4 |
+| [Restore and verify the complete database](FULL_DATABASE.md) | The matching private backup, Python, a PostgreSQL server, `psql` and `pg_restore`. The source ZIP route also needs Node and the locked packages. | Python 3.14.0, PostgreSQL 18.3, Node.js 24.22.0 for the source route |
 | Build the named SQLite graph from one game installation | Windows x64, 64-bit Python, one registered game profile, pinned `WolvenKit.Common.dll` and `kraken.dll` | REDbridge 0.24.0 distribution, WolvenKit 10.0.0 |
 | Build the type and structural indexes | .NET 10 **SDK**, pinned `WolvenKit.Core.dll`, `WolvenKit.RED4.dll` and `kraken.dll` | SDK 10.0.302 |
 | Run selected geometry, schema and gameplay studies | NumPy for [geometry](../tools/p3_geometry.py) and some follow-up studies. PowerShell 7 (`pwsh`) for [equipment reflection](../tools/selection_equipment_schema.ps1) and other helpers | NumPy 2.3.5, PowerShell 7.6.9 in the audit environment |
