@@ -18,6 +18,7 @@ class P7EvalTest(unittest.TestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]['doc'], 'B.md')
 
+    @unittest.skipUnless(EXIT.is_file(), 'Requires the P7 exit report')
     def test_generated_p7_exit_invariants(self):
         data = json.loads(EXIT.read_bytes())
         self.assertEqual(data['schema'], 1)

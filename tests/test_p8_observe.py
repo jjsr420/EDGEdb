@@ -60,12 +60,22 @@ class P8ObserveTest(unittest.TestCase):
         extra['RTDB.Unexpected'] = {}
         self.assertEqual(classify_squad_fence_result(extra)[0], 'unobserved')
 
+    @unittest.skipUnless(PREFLIGHT.is_file(), 'Requires the complete private preflight')
     def test_generated_preflight_invariants(self):
         data = json.loads(PREFLIGHT.read_text(encoding='utf-8'))
         self.assertTrue(data['preflightPassed'])
         self.assertTrue(data['boundaryApproved'])
         self.assertTrue(data['exeMatchesPin'])
         self.assertEqual(data['unrecordedPlugins'], [])
+        self.assertFalse(data['liveRunPerformed'])
+        self.assertFalse(data['runtimeClaimsMade'])
+
+    def test_offline_preflight_invariants(self):
+        data = json.loads((ROOT / 'tests/fixtures/p8/p8-preflight.json').read_bytes())
+        self.assertTrue(data['preflightPassed'])
+        self.assertTrue(data['boundaryApproved'])
+        self.assertTrue(data['exeMatchesPin'])
+        self.assertEqual(data['unrecordedPluginsCount'], 0)
         self.assertFalse(data['liveRunPerformed'])
         self.assertFalse(data['runtimeClaimsMade'])
 

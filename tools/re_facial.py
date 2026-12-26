@@ -10,6 +10,7 @@ from struct import unpack_from
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from tools.re_record_lookup import Image,EXE_SHA,CAT,need
 from tools.fresh_donor import plan,first_block,package_slots,payload,read_package,BUILD
 from tools.impact_components import scalars
@@ -285,7 +286,7 @@ def build(root):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('root',type=Path,nargs='?',default=Path(r'E:\2077\Cyberpunk 2077'))
+    parser.add_argument('root',type=Path,nargs='?',default=fresh_root())
     parser.add_argument('--check',action='store_true')
     args=parser.parse_args()
     report=build(args.root)

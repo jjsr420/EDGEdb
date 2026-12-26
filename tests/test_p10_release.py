@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from edgedb.demo import demo
 from edgedb.p10_contract import (
@@ -59,8 +60,7 @@ class P10ReleaseTest(unittest.TestCase):
         self.assertFalse(bad['ok'])
         self.assertEqual(bad['error']['code'], 'unsupported_action')
 
-    def test_exit_artifact_passes_all_checks_with_witnesses(self):
-        doc = json.loads(EXIT_JSON.read_text(encoding='utf-8'))
+    def assert_exit_witnesses(self, doc):
         self.assertTrue(doc['allChecksPassed'])
         self.assertEqual(doc['passedChecks'], 9)
         self.assertEqual(doc['totalChecks'], 9)
@@ -71,9 +71,14 @@ class P10ReleaseTest(unittest.TestCase):
             self.assertIsInstance(check.get('witness'), dict)
             self.assertGreater(len(check['witness']), 0)
 
+    @unittest.skipUnless(EXIT_JSON.is_file(), 'Requires the saved P10 exit report')
+    def test_exit_artifact_passes_all_checks_with_witnesses(self):
+        self.assert_exit_witnesses(json.loads(EXIT_JSON.read_text(encoding='utf-8')))
+
     def test_verification_run_is_deterministic_and_passes(self):
-        doc = run_p10_verification()
-        self.assertTrue(doc['allChecksPassed'])
+        with tempfile.TemporaryDirectory(prefix='migration # ') as folder, patch.object(tempfile, 'tempdir', folder):
+            doc = run_p10_verification()
+        self.assert_exit_witnesses(doc)
         self.assertEqual(doc['status'], 'passed-offline')
 
     def test_independent_client_comparison_catches_wrapper_fault(self):

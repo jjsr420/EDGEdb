@@ -18,6 +18,7 @@ class P7InfraTest(unittest.TestCase):
         self.assertEqual(classify_node_domain('worldTrafficSplineNode'), 'roads_traffic')
         self.assertEqual(classify_node_domain('AreaShapeOutline'), 'other')
 
+    @unittest.skipUnless(INFRA.is_file(), 'Requires the P7 infrastructure study')
     def test_generated_p7_infra_invariants(self):
         data = json.loads(INFRA.read_bytes())
         self.assertEqual(data['schema'], 1)

@@ -14,6 +14,8 @@ from functools import lru_cache
 from collections.abc import Iterator
 from pathlib import Path
 
+from .paths import bridge_paths
+
 
 _ASSEMBLY = (16_662_528, "c781d73e47d3a9a355bd51fae754fb10450c5ec4557097d8751b04137d311830")
 _KARK = (2_756_503, "e1f2bf54f5d24660a4a8ecff5694b39d2ca9db4a4a8ca3c3a8900dc71477a9e2")
@@ -59,11 +61,9 @@ _MAX_DICTIONARY = 256 * 1024 * 1024
 @lru_cache(maxsize=1)
 def _kraken():
     """Check the DLL once per process and retain its loaded handle."""
-    appdata = os.environ.get("APPDATA")
-    if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8 or not appdata:
+    if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8:
         raise ValueError("KARK requires Windows x64 and a local REDbridge decoder.")
-    decoder = (Path(appdata) / "EDGEkit/User/globalStorage/edgemodders.redcode-cyberpunk"
-               / "bridge/0.24.0/kraken.dll").resolve(strict=True)
+    decoder = (bridge_paths()[0] / "kraken.dll").resolve(strict=True)
     _read_known(decoder, _KRAKEN)
     # Resolve dependencies only from System32. No probing of input directories.
     library = ctypes.WinDLL(str(decoder), winmode=0x800)

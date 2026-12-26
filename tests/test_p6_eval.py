@@ -27,6 +27,7 @@ class P6EvalTest(unittest.TestCase):
     def test_unsupported_op_returns_unknown(self):
         self.assertEqual(evaluate_fact_condition('f', 'BogusOp', 1, {'f': 1}), 'unknown')
 
+    @unittest.skipUnless(EXIT.is_file(), 'Requires the P6 exit report')
     def test_generated_p6_exit_invariants(self):
         data = json.loads(EXIT.read_bytes())
         self.assertEqual(data['schema'], 1)

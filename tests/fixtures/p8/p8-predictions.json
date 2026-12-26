@@ -1,0 +1,195 @@
+{
+  "schema": "edgedb.predictions.1",
+  "catalog": "stock251",
+  "build": "3.0.5832351",
+  "snapshot": "207aaafddfd63b7f9cbc1e0ee4b8e5df0ad271d5dd5418093284173c99611dff",
+  "generation": "499bcbf9209296e614c73ed189558dfe158439a2191ab457f0416eae1421af77",
+  "counts": {
+    "total": 15,
+    "pilotBlockers": 12,
+    "highImpactHypotheses": 3
+  },
+  "predictions": [
+    {
+      "id": "p8-tdb-squad-fence-base",
+      "group": "tweakdb",
+      "kind": "tweakdb-lookup",
+      "controlType": "high-impact-hypothesis",
+      "target": "RTDB.SquadFenceBase",
+      "expectedOutcome": "direct-flat-returns-zero-getter-null",
+      "sourceEvidence": [
+        "docs/RE_RECORD_LOOKUP.md",
+        "docs/TRACE_RECORDS.md"
+      ]
+    },
+    {
+      "id": "p8-ui-inkatlas-sample",
+      "group": "ui-widget",
+      "kind": "widget-texture-atlas",
+      "controlType": "high-impact-hypothesis",
+      "target": "depot:1025732761170042592",
+      "expectedOutcome": "missing-atlas-empty-texture-or-skip",
+      "sourceEvidence": [
+        "docs/TRACE_INKATLAS.md",
+        "planning/trace-inkatlas.json"
+      ]
+    },
+    {
+      "id": "p8-anim-cross-actor-nix",
+      "group": "animation-lipsync",
+      "kind": "cross-actor-fallback",
+      "controlType": "high-impact-hypothesis",
+      "target": "depot:10019914969587089628",
+      "expectedOutcome": "player-misses-map-selects-local-index-0",
+      "sourceEvidence": [
+        "docs/CLASSIFY_ANIMS.md",
+        "docs/RE_LIPMAP.md",
+        "planning/trace-anims-selection.json"
+      ]
+    },
+    {
+      "id": "p5-pilot-628304274119368619",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:628304274119368619",
+      "expectedOutcome": "empty-csv-loop-continues",
+      "sourceEvidence": [
+        "docs/RE_COVER.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-9562379042030747676",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:9562379042030747676",
+      "expectedOutcome": "unavailable-key-skipped-before-priority",
+      "sourceEvidence": [
+        "docs/RE_FACIAL.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-15310493020661802135",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:15310493020661802135",
+      "expectedOutcome": "unavailable-key-skipped-before-priority",
+      "sourceEvidence": [
+        "docs/RE_FACIAL.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-14396869189944460022",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:14396869189944460022",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-5234299970057349709",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:5234299970057349709",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-14461149692078288152",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:14461149692078288152",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-9400676803404850887",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:9400676803404850887",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-7272481915826682610",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:7272481915826682610",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-12404702954926503449",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:12404702954926503449",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-4167259079356792922",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:4167259079356792922",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-5303724957586449508",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:5303724957586449508",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    },
+    {
+      "id": "p5-pilot-13950490190573542999",
+      "group": "pilot-blocker",
+      "kind": "native-missing-branch",
+      "controlType": "pilot-blocker",
+      "target": "depot:13950490190573542999",
+      "expectedOutcome": "empty-handle-path-on-missing-effect",
+      "sourceEvidence": [
+        "docs/RE_DODGES.md",
+        "docs/RE_REDIRECTS.md"
+      ]
+    }
+  ]
+}

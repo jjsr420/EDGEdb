@@ -68,6 +68,7 @@ class P5AnalysisTest(unittest.TestCase):
             'scene-unbucketed',
         )
 
+    @unittest.skipUnless((PLAN / 'p5-analysis.json').is_file(), 'Requires planning/p5-analysis.json')
     def test_generated_p5_analysis_invariants(self):
         doc = json.loads((PLAN / 'p5-analysis.json').read_bytes())
         self.assertEqual(doc['schema'], 'edgedb.p5-analysis.2')

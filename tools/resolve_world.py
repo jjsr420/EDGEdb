@@ -4,13 +4,13 @@ from contextlib import closing, ExitStack
 from hashlib import sha256
 from pathlib import Path, PureWindowsPath
 import json
-import os
 import sys
 import zlib
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from edgedb.names import iter_names, depot_id
+from edgedb.paths import bridge_paths
 from edgedb.query import Reader
 from edgedb.storage import HOME,current,open_readonly
 from edgedb.headers import MAX_BLOCK
@@ -107,8 +107,7 @@ def prep(manifest):
     folder=BASE/manifest['generation']
     catalogs={}
     all_ids=set()
-    path=(Path(os.environ['APPDATA'])/'EDGEkit/User/globalStorage/edgemodders.redcode-cyberpunk'
-          /'bridge/0.24.0/WolvenKit.Common.dll')
+    path=bridge_paths()[0]/'WolvenKit.Common.dll'
     with closing(open_readonly(folder/'index.sqlite')) as idx, closing(open_readonly(BASE/'tail-uses.sqlite')) as tails:
         sets=score_animation_sets(folder,idx)
         print('Animation maps',len(sets),flush=True)

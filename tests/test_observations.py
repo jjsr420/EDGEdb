@@ -5,12 +5,12 @@ import unittest
 
 from edgedb.observations import SCHEMA, SnapshotMismatchError, evaluate_predictions
 
-PLAN = Path(__file__).resolve().parents[1] / 'planning'
+FIXTURE = Path(__file__).resolve().parent / 'fixtures' / 'p8'
 
 
 class ObservationsTest(unittest.TestCase):
     def setUp(self):
-        self.preds = json.loads((PLAN / 'p8-predictions.json').read_bytes())
+        self.preds = json.loads((FIXTURE / 'p8-predictions.json').read_bytes())
 
     def _base_log(self, **overrides):
         log = {

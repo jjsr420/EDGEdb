@@ -182,6 +182,7 @@ class P5ExitTest(unittest.TestCase):
         res = evaluate_exit_checks(builds, positive, clip, cover, unresolved)
         self.assertFalse(res['clipLabelAloneCannotEstablishEffect']['passed'])
 
+    @unittest.skipUnless((PLAN / 're-dodges.json').is_file(), 'Requires planning/re-dodges.json')
     def test_clip_label_control_is_structured_from_re_dodges(self):
         rd = json.loads((PLAN / 're-dodges.json').read_bytes())
         ctrl = build_clip_label_negative_control(rd)
@@ -267,6 +268,9 @@ class P5ExitTest(unittest.TestCase):
         self.assertTrue(res['unresolvedSelectionRulesAndRuntimeExplicit']['passed'])
         self.assertEqual(res['unresolvedSelectionRulesAndRuntimeExplicit']['timingFieldsPresent'], ['eventTracks', 'payloads', 'timestamps'])
 
+    @unittest.skipUnless(all((PLAN / name).is_file() for name in
+                             ('p5-kickoff.json', 'p5-analysis.json', 'p5-motion-index.json', 'trace-anims-selection.json')),
+                         'Requires P5 kickoff, analysis, motion index and animation selection studies')
     def test_unresolved_context_is_recomputed_from_altered_index_rows(self):
         kickoff, analysis, index, missing = load_generated()
         ctx = build_unresolved_context(kickoff, analysis, index, missing)
@@ -328,6 +332,7 @@ class P5ExitTest(unittest.TestCase):
         res = evaluate_exit_checks(builds, positive, clip, cover, ctx)
         self.assertFalse(res['unresolvedSelectionRulesAndRuntimeExplicit']['passed'])
 
+    @unittest.skipUnless((PLAN / 'p5-exit.json').is_file(), 'Requires planning/p5-exit.json')
     def test_generated_p5_exit_invariants(self):
         doc = json.loads((PLAN / 'p5-exit.json').read_bytes())
         self.assertEqual(doc['schema'], 'edgedb.p5-exit.2')

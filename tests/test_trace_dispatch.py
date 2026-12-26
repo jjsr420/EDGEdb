@@ -64,6 +64,7 @@ class ReceiverTests(unittest.TestCase):
             self.assertEqual((term.label,proof['cls'],proof['required']),('value',2,required))
             self.assertFalse(list(a.guard_operands(body,0,len(body.ops),not required)))
 
+    @unittest.skipUnless(PLAN.is_file(), 'Requires planning/trace-dispatch.json')
     def test_report_reconciles_all_sites(self):
         for page in json.loads(PLAN.read_bytes())['catalogs'].values():
             c = page['counts']

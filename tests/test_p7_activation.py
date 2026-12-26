@@ -18,6 +18,7 @@ class P7ActivationTest(unittest.TestCase):
         self.assertTrue(is_layer_discoverable(1, None))
         self.assertTrue(is_layer_discoverable(0, 'Quest'))
 
+    @unittest.skipUnless(ACT.is_file(), 'Requires the P7 activation study')
     def test_generated_p7_activation_invariants(self):
         data = json.loads(ACT.read_bytes())
         self.assertEqual(data['schema'], 1)

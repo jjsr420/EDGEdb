@@ -1,295 +1,258 @@
-// EDGEdb ETL: SQLite receipts -> PostgreSQL. Node 24+, zero native deps.
-// Credentials come from the environment only (no secrets in files):
-//   EDGEDB_PGHOST (default localhost), EDGEDB_PGPORT (5432),
-//   EDGEDB_PGUSER (default edgedb), EDGEDB_PGDATABASE (default edgedb),
-//   EDGEDB_PGPASSWORD (required).
-// Usage: node etl.mjs [--catalog stock251] [--catalog stock25] [--skip-catalogs] [--skip-classifications] [--skip-p6] [--skip-p7]
+// EDGEdb ETL. Every requested source is checked before a PostgreSQL connection is opened.
 import { DatabaseSync } from 'node:sqlite';
-import { Client } from 'pg';
-import { from as copyFrom } from 'pg-copy-streams';
-import { readFileSync, existsSync } from 'node:fs';
-import { importDocuments, importTypedExtras, importDeep, importStructures } from './etl-extras.mjs';
-import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import {
+  copyRowsStream, deepFile, deepTables, documentJob, log, readJson,
+  structureJob, typedJob,
+} from './etl-extras.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LOCAL = path.join(ROOT, '.local');
-const PLAN = path.join(ROOT, 'planning');
-const BATCH = Number(process.env.EDGEDB_ETL_BATCH ?? 2000);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = path.resolve(HERE, '..');
+const BUILDS = { stock251: '3.0.5832351', stock25: '3.0.5813403' };
+const STOCK = Object.keys(BUILDS);
+const HELP = `Usage: node pg/etl.mjs [--check] [--catalog stock251] [--catalog stock25]
+  --core-only    Import only the selected deepened catalogs (default both).
+  No mode flag   Import catalogs, classifications, P6 and P7. To omit layers use
+                 --skip-catalogs, --skip-classifications, --skip-p6, --skip-p7.
+  Extras only    Combine --docs, --typed (P5 + P6 join + P8), --p8, --deep,
+                 --structures. --catalog can restrict --deep.
+  --check        Validate selected local inputs without connecting to PostgreSQL.
+Use EDGEDB_DATA_ROOT for a directory containing .local/ and planning/.
+See pg/README.md for the PostgreSQL environment variables.`;
 
-const args = process.argv.slice(2);
-const want = (flag) => args.includes(flag);
-const catalogs = [];
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--catalog') catalogs.push(args[i + 1]);
-}
-const runCatalogs = want('--skip-catalogs') ? [] : (catalogs.length ? catalogs : ['stock251', 'stock25']);
-const runClassifications = !want('--skip-classifications');
-const runP6 = !want('--skip-p6');
-const runP7 = !want('--skip-p7');
-const runDocs = want('--docs');
-const runTyped = want('--typed');
-const runDeep = want('--deep');
-const runStructures = want('--structures');
-const onlyStructures = runStructures || runDocs || runTyped || runDeep;
-
-function pgConfig() {
+export function options(argv) {
+  const flags = ['help', 'check', 'core-only', 'skip-catalogs', 'skip-classifications',
+    'skip-p6', 'skip-p7', 'docs', 'typed', 'p8', 'deep', 'structures'];
+  const { values: v } = parseArgs({ args: argv, options: {
+    ...Object.fromEntries(flags.map(name => [name, { type: 'boolean' }])),
+    catalog: { type: 'string', multiple: true },
+  } });
+  const catalogs = [...new Set(v.catalog ?? STOCK)];
+  if (catalogs.some(c => !STOCK.includes(c))) throw Error('Use --catalog stock25 or --catalog stock251.');
+  const extras = v.docs || v.typed || v.p8 || v.deep || v.structures;
+  const skips = flags.some(name => name.startsWith('skip-') && v[name]);
+  if ((extras && v['core-only']) || ((extras || v['core-only']) && skips))
+    throw Error('Select one mode: --core-only, regular import with optional --skip-* flags, or extras.');
+  if (v.catalog && (v['skip-catalogs'] || (extras && !v.deep)))
+    throw Error('--catalog selects core catalogs or --deep ledgers only.');
+  const regular = !v['core-only'] && !extras;
   return {
-    host: process.env.EDGEDB_PGHOST ?? 'localhost',
-    port: Number(process.env.EDGEDB_PGPORT ?? 5432),
-    user: process.env.EDGEDB_PGUSER ?? 'edgedb',
-    database: process.env.EDGEDB_PGDATABASE ?? 'edgedb',
-    password: process.env.EDGEDB_PGPASSWORD,
-    application_name: 'edgedb-etl',
+    catalogs: !extras && !v['skip-catalogs'] ? catalogs : [],
+    classifications: regular && !v['skip-classifications'],
+    p6: regular && !v['skip-p6'], p7: regular && !v['skip-p7'],
+    docs: v.docs, typed: v.typed, p8: v.p8, structures: v.structures,
+    deep: v.deep ? catalogs : [], check: v.check, help: v.help,
   };
 }
 
-function catalogFile(catalog) {
-  const pointer = JSON.parse(readFileSync(path.join(LOCAL, `${catalog}.json`), 'utf8'));
-  const snapshot = pointer.snapshot;
-  if (!/^[0-9a-f]{64}$/.test(snapshot ?? '')) throw new Error(`${catalog}: bad snapshot in pointer file`);
-  const file = path.join(LOCAL, `${catalog}-${snapshot}.sqlite`);
-  if (!existsSync(file)) throw new Error(`missing catalog sqlite: ${file}`);
-  return { file, snapshot };
-}
+// Each mapping is [source, destination, SQLite projection, optional PostgreSQL names].
+// Keep the actual SELECT and the validated projection identical.
+const CORE = [
+  ['names', 'edb_names', 'k,name,origin'],
+  ['providers', 'edb_providers', 'k,sid,ordinal,digest,storedSize,rawSize,segLo,segHi',
+    'k,sid,ordinal,digest,stored_size,raw_size,seg_lo,seg_hi'],
+  ['inspections', 'edb_inspections', 'sid,ordinal,k,status,kind,version,flags,imports'],
+  ['sources', 'edb_sources', 'id,name,stamp,header,idx,size,total,distinctIds',
+    'id,name,stamp,header,idx,size,total,distinct_ids'],
+  ['edges', 'edb_edges', 'src,dst,sid,ordinal,pos,label,verb,location'],
+];
+const SCENES = [
+  ['scenes', 'edb_scenes', 'sid,ordinal,k,path,sha,chunks,entry_points,exit_points'],
+  ['callers', 'edb_scene_callers', 'scene_key,caller_sid,caller_ordinal,caller_chunk,caller_node_id,caller_path,socket_count'],
+];
+const QUESTS = [
+  ['resources', 'edb_quest_resources', 'sid,ordinal,k,path,root,sha,chunks,graphs'],
+  ['nodes', 'edb_quest_nodes', 'sid,ordinal,chunk,class,node_id,socket_count,target_key,target_kind'],
+  ['connections', 'edb_quest_connections', 'sid,ordinal,chunk,src_socket_chunk,dst_socket_chunk'],
+  ['sockets', 'edb_quest_sockets', 'sid,ordinal,chunk,owner_chunk,name,socket_type'],
+  ['facts', 'edb_quest_facts', 'sid,ordinal,chunk,role,fact_name,comparison,value,set_exact'],
+];
+const WORLD = [
+  ['worlds', 'edb_worlds', 'sid,ordinal,k,path,root,sha,version,min_x'],
+  ['blocks', 'edb_world_blocks', 'sid,ordinal,k,path,sha,grid_cell,descriptor_count'],
+  ['sectors', 'edb_world_sectors', 'sid,ordinal,k,path,sha,chunks,category,version'],
+  ['sector_descriptors', 'edb_world_sector_descriptors', 'block_sid,block_ordinal,desc_idx,sector_key,category,block_grid_cell,num_node_ranges,variant_count'],
+  ['sector_variants', 'edb_world_sector_variants', 'block_sid,block_ordinal,desc_idx,var_idx,sector_key,node_ref,variant_id,name'],
+  ['inplace_contents', 'edb_world_inplace_contents', 'sid,ordinal,k,path,sha,inplace_resources_count'],
+  ['sector_node_classes', 'edb_world_sector_node_classes', 'class,count'],
+];
 
-const timer = Date.now();
-const log = (m) => console.log(`[${((Date.now() - timer) / 1000).toFixed(1)}s] ${m}`);
-
-function csvField(v) {
-  if (v === null || v === undefined) return '\\N';
-  let s = String(v);
-  if (/[\\\t\n\r]/.test(s)) s = s.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
-  return s;
-}
-
-async function copyTable(client, catalog, sqlite, table, srcTable, columns, sel, transform) {
-  await client.query(`DELETE FROM ${table} WHERE catalog = $1`, [catalog]);
-  const total = sqlite.prepare(`SELECT COUNT(*) c FROM ${srcTable}`).get().c;
-  log(`${catalog}.${table}: ${total.toLocaleString()} rows`);
-  if (total === 0) return 0;
-  const stream = client.query(copyFrom(`COPY ${table} (${['catalog', ...columns].join(',')}) FROM STDIN`));
-  let done = 0;
-  const finish = new Promise((resolve, reject) => {
-    stream.on('finish', resolve);
-    stream.on('error', reject);
+function tableJob(db, mappings, catalog, expected = {}) {
+  const tables = mappings.map(([source, target, projection, names = projection]) => {
+    const stmt = db.prepare(`SELECT ${projection} FROM ${source}`);
+    stmt.setReadBigInts(true);
+    stmt.setReturnArrays(true);
+    const n = db.prepare(`SELECT COUNT(*) AS n FROM ${source}`).get().n;
+    if (expected[source] !== undefined && expected[source] !== n)
+      throw Error(`${source} has ${n} rows, expected ${expected[source]}.`);
+    if (n === 0 && source !== 'names' && expected[source] !== 0)
+      throw Error(`No rows in ${source}. Finish generating the study before importing it.`);
+    const columns = names.split(',');
+    if (catalog) columns.unshift('catalog');
+    return { target, columns, stmt, n };
   });
-  let buffer = '';
-  let flushed = 0;
-  const flush = () => new Promise((resolve) => stream.write(buffer, () => resolve()));
-  for (const row of sqlite.prepare(`SELECT ${sel} FROM ${srcTable}`).iterate()) {
-    const vals = transform ? transform(row) : row;
-    buffer += catalog + '\t' + vals.map(csvField).join('\t') + '\n';
-    done++;
-    if (done % BATCH === 0) {
-      await flush();
-      flushed += buffer.length; buffer = '';
-      if (done % 500000 === 0) log(`${catalog}.${table}: ${done.toLocaleString()}/${total.toLocaleString()}`);
+  return async client => {
+    for (const { target, columns, stmt, n } of tables) {
+      if (catalog) await client.query(`DELETE FROM ${target} WHERE catalog=$1`, [catalog]);
+      else await client.query(`DELETE FROM ${target}`);
+      const rows = (function* () {
+        for (const row of stmt.iterate()) yield catalog ? [catalog, ...row] : row;
+      })();
+      const count = await copyRowsStream(client, target, columns, rows);
+      if (count !== n) throw Error(`${target} row count changed during import`);
+      log(`${catalog ? catalog + '.' : ''}${target}: ${count.toLocaleString()} rows`);
+    }
+  };
+}
+
+function catalogJob(db, catalog, info, meta) {
+  const copy = tableJob(db, CORE, catalog, {
+    providers: info.rows, inspections: info.deep.checked, edges: info.edges, sources: info.sources,
+  });
+  const profiles = readJson(path.join(DEFAULT_ROOT, 'edgedb', 'game-builds.json'));
+  const release = info.release ?? profiles[info.build]?.release ?? null;
+  return async client => {
+    await client.query('DELETE FROM edb_meta WHERE catalog=$1', [catalog]);
+    for (const { k, v } of meta)
+      await client.query('INSERT INTO edb_meta (catalog,k,v) VALUES ($1,$2,$3)', [catalog, k, v]);
+    await client.query(
+      `INSERT INTO edb_catalogs (catalog, snapshot, generation, build, release, edge_count)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (catalog) DO UPDATE SET snapshot=EXCLUDED.snapshot, generation=EXCLUDED.generation,
+         build=EXCLUDED.build, release=EXCLUDED.release, edge_count=EXCLUDED.edge_count, imported_at=now()`,
+      [catalog, info.snapshot, info.generation ?? null, info.build, release, info.edges]);
+    await copy(client);
+  };
+}
+
+function classificationJob(plan, snapshot) {
+  const data = readJson(path.join(plan, 'classifications.json'));
+  if (data.catalog !== 'stock251' || !data.resources?.length || !data.records?.length ||
+      (snapshot && snapshot !== data.snapshot))
+    throw Error('Invalid or mismatched classifications.json. Use --core-only for a fresh catalog.');
+  const rows = [];
+  const seen = new Set();
+  for (const [kind, items] of [['resource', data.resources], ['record', data.records]]) {
+    for (const r of items) {
+      if (!r.key || seen.has(r.key)) throw Error('Missing or duplicate key in classifications.json');
+      seen.add(r.key);
+      rows.push([data.catalog, r.key, r.review, r.kind, kind, r.reason, JSON.stringify(r)]);
     }
   }
-  if (buffer) await flush();
-  stream.end();
-  await finish;
-  return done;
+  return async client => {
+    await client.query('DELETE FROM edb_classifications WHERE catalog=$1', [data.catalog]);
+    await copyRowsStream(client, 'edb_classifications',
+      ['catalog', 'key', 'review', 'kind', 'data_type', 'explanation', 'evidence'], rows);
+    log(`classifications: ${rows.length} rows`);
+  };
 }
 
-async function importCatalog(client, catalog) {
-  const { file, snapshot } = catalogFile(catalog);
-  log(`importing ${catalog} from ${path.basename(file)}`);
-  const lite = new DatabaseSync(file, { readOnly: true });
-  const metaRows = lite.prepare('SELECT k, v FROM meta').all();
-  const meta = Object.fromEntries(metaRows.map((r) => [r.k, r.v]));
-
-  // The source `meta` table holds free-form k/v rows (signature, info JSON with build/
-  // edges/... inside). Store every row verbatim in edb_meta, and derive the catalog
-  // fields from the info JSON — meta.build / meta.generation do not exist as keys.
-  await client.query('DELETE FROM edb_meta WHERE catalog=$1', [catalog]);
-  for (const r of metaRows) {
-    await client.query('INSERT INTO edb_meta (catalog, k, v) VALUES ($1,$2,$3)', [catalog, r.k, r.v]);
+// Keep each SQLite read transaction open from validation through the last copied row.
+export async function withInputs(root, opts, run) {
+  const local = path.join(root, '.local');
+  const plan = path.join(root, 'planning');
+  const databases = [];
+  const jobs = [];
+  function open(file) {
+    if (!statSync(file, { throwIfNoEntry: false })?.size) throw Error(`Missing or empty SQLite file: ${file}`);
+    const db = new DatabaseSync(file, { readOnly: true });
+    databases.push(db);
+    db.exec('BEGIN');
+    return db;
   }
-  let info = {};
-  try { info = JSON.parse(meta.info ?? '{}'); } catch { /* keep empty */ }
-  await client.query(
-    `INSERT INTO edb_catalogs (catalog, snapshot, generation, build, release, edge_count)
-     VALUES ($1,$2,$3,$4,$5,$6)
-     ON CONFLICT (catalog) DO UPDATE SET snapshot=EXCLUDED.snapshot, generation=EXCLUDED.generation,
-       build=EXCLUDED.build, release=EXCLUDED.release, edge_count=EXCLUDED.edge_count, imported_at=now()`,
-    [catalog, snapshot, info.generation ?? null, info.build ?? null, info.release ?? null, null],
-  );
-
-  await copyTable(client, catalog, lite, 'edb_names', 'names', ['k', 'name', 'origin'],
-    'k, name, origin', (r) => [r.k, r.name, r.origin]);
-  await copyTable(client, catalog, lite, 'edb_providers', 'providers',
-    ['k', 'sid', 'ordinal', 'digest', 'stored_size', 'raw_size', 'seg_lo', 'seg_hi'],
-    'k, sid, ordinal, digest, storedSize, rawSize, segLo, segHi',
-    (r) => [r.k, r.sid, r.ordinal, r.digest, r.storedSize, r.rawSize, r.segLo, r.segHi]);
-  await copyTable(client, catalog, lite, 'edb_inspections', 'inspections',
-    ['sid', 'ordinal', 'k', 'status', 'kind', 'version', 'flags', 'imports'],
-    'sid, ordinal, k, status, kind, version, flags, imports',
-    (r) => [r.sid, r.ordinal, r.k, r.status, r.kind, r.version, r.flags, r.imports]);
-  await copyTable(client, catalog, lite, 'edb_sources', 'sources',
-    ['id', 'name', 'stamp', 'header', 'idx', 'size', 'total', 'distinct_ids'],
-    'id, name, stamp, header, idx, size, total, distinctIds',
-    (r) => [r.id, r.name, r.stamp, r.header, r.idx, r.size, r.total, r.distinctIds]);
-  await copyTable(client, catalog, lite, 'edb_edges', 'edges',
-    ['src', 'dst', 'sid', 'ordinal', 'pos', 'label', 'verb', 'location'],
-    'src, dst, sid, ordinal, pos, label, verb, location',
-    (r) => [r.src, r.dst, r.sid, r.ordinal, r.pos, r.label, r.verb, r.location]);
-
-  const edgeCount = lite.prepare('SELECT COUNT(*) c FROM edges').get().c;
-  await client.query('UPDATE edb_catalogs SET edge_count=$2 WHERE catalog=$1', [catalog, edgeCount]);
-  lite.close();
-  log(`${catalog} done`);
-}
-
-async function copyRows(client, dstTable, columns, rows) {
-  const stream = client.query(copyFrom(`COPY ${dstTable} (${columns.join(',')}) FROM STDIN`));
-  const finish = new Promise((resolve, reject) => {
-    stream.on('finish', resolve);
-    stream.on('error', reject);
-  });
-  let buffer = '';
-  let done = 0;
-  for (const vals of rows) {
-    buffer += vals.map(csvField).join('\t') + '\n';
-    done++;
-    if (done % BATCH === 0) {
-      await new Promise((r) => stream.write(buffer, () => r()));
-      buffer = '';
-    }
-  }
-  if (buffer) await new Promise((r) => stream.write(buffer, () => r()));
-  stream.end();
-  await finish;
-  return done;
-}
-
-async function importClassifications(client) {
-  const data = JSON.parse(readFileSync(path.join(PLAN, 'classifications.json'), 'utf8'));
-  await client.query('DELETE FROM edb_classifications');
-  const insert = `INSERT INTO edb_classifications (catalog, key, review, kind, data_type, explanation, evidence)
-    VALUES ($1,$2,$3,$4,$5,$6,$7)
-    ON CONFLICT (catalog, key) DO UPDATE SET review=EXCLUDED.review, kind=EXCLUDED.kind,
-      data_type=EXCLUDED.data_type, explanation=EXCLUDED.explanation, evidence=EXCLUDED.evidence`;
-  const rows = [
-    ...data.resources.map((r) => [r, 'resource']),
-    ...data.records.map((r) => [r, 'record']),
-  ];
-  log(`classifications: ${rows.length.toLocaleString()} entries (${data.catalog})`);
-  await copyRows(client, 'edb_classifications',
-    ['catalog', 'key', 'review', 'kind', 'data_type', 'explanation', 'evidence'],
-    (function* () {
-      for (const [r, kind] of rows) {
-        yield [data.catalog, r.key, r.review ?? null, r.kind ?? null, kind, r.reason ?? null, JSON.stringify(r)];
+  try {
+    let stock251;
+    for (const catalog of [...opts.catalogs, ...opts.deep]) {
+      const pointer = path.join(local, catalog + '.json');
+      const { snapshot, schema } = readJson(pointer);
+      if (schema !== 1 || !/^[0-9a-f]{64}$/.test(snapshot)) throw Error(`Invalid catalog pointer: ${pointer}`);
+      const file = path.join(local, `${catalog}-${snapshot}.sqlite`);
+      const db = open(file);
+      const meta = db.prepare('SELECT k,v FROM meta').all();
+      const info = JSON.parse(meta.find(row => row.k === 'info')?.v ?? 'null');
+      if (info?.snapshot !== snapshot || info.id !== catalog || info.kind !== 'stock')
+        throw Error(`Catalog metadata does not match ${pointer}`);
+      if (info.build !== BUILDS[catalog])
+        throw Error(`Wrong game build for ${catalog}: expected ${BUILDS[catalog]}, got ${info.build}`);
+      if (!info.deep || info.rows !== info.deep.checked || !(info.rows > 0) || !(info.edges >= 0))
+        throw Error(`Run python -m edgedb deepen ${catalog} <game-root> before importing ${file}`);
+      if (catalog === 'stock251') stock251 = snapshot;
+      log(`checking ${catalog}: ${snapshot}`);
+      if (opts.deep.length) {
+        const ledger = await deepFile(local, catalog, info.deep.ledger);
+        jobs.push(tableJob(open(ledger), deepTables, catalog,
+          { result: info.deep.checked, links: info.deep.imports, progress: info.sources }));
+      } else {
+        jobs.push(catalogJob(db, catalog, info, meta));
       }
-    })());
-  log(`classifications done`);
-}
-
-async function importP6(client) {
-  const sceneMaps = [
-    ['scenes', 'edb_scenes', ['sid', 'ordinal', 'k', 'path', 'sha', 'chunks', 'entry_points', 'exit_points'],
-      'sid, ordinal, k, path, sha, chunks, entry_points, exit_points'],
-    ['callers', 'edb_scene_callers', ['scene_key', 'caller_sid', 'caller_ordinal', 'caller_chunk', 'caller_node_id', 'caller_path', 'socket_count'],
-      'scene_key, caller_sid, caller_ordinal, caller_chunk, caller_node_id, caller_path, socket_count'],
-  ];
-  const questMaps = [
-    ['resources', 'edb_quest_resources', ['sid', 'ordinal', 'k', 'path', 'root', 'sha', 'chunks', 'graphs'],
-      'sid, ordinal, k, path, root, sha, chunks, graphs'],
-    ['nodes', 'edb_quest_nodes', ['sid', 'ordinal', 'chunk', 'class', 'node_id', 'socket_count', 'target_key', 'target_kind'],
-      'sid, ordinal, chunk, class, node_id, socket_count, target_key, target_kind'],
-    ['connections', 'edb_quest_connections', ['sid', 'ordinal', 'chunk', 'src_socket_chunk', 'dst_socket_chunk'],
-      'sid, ordinal, chunk, src_socket_chunk, dst_socket_chunk'],
-    ['sockets', 'edb_quest_sockets', ['sid', 'ordinal', 'chunk', 'owner_chunk', 'name', 'socket_type'],
-      'sid, ordinal, chunk, owner_chunk, name, socket_type'],
-    ['facts', 'edb_quest_facts', ['sid', 'ordinal', 'chunk', 'role', 'fact_name', 'comparison', 'value', 'set_exact'],
-      'sid, ordinal, chunk, role, fact_name, comparison, value, set_exact'],
-  ];
-  const jobs = [
-    [path.join(LOCAL, 'p6', 'scenes.sqlite'), sceneMaps],
-    [path.join(LOCAL, 'p6', 'quests.sqlite'), questMaps],
-  ];
-  for (const [file, maps] of jobs) {
-    const lite = new DatabaseSync(file, { readOnly: true });
-    for (const [srcTable, dstTable, cols, sel] of maps) {
-      await client.query(`DELETE FROM ${dstTable}`);
-      const n = await copyRows(client, dstTable, cols,
-        (function* () {
-          for (const row of lite.prepare(`SELECT ${sel} FROM ${srcTable}`).iterate()) yield cols.map((c) => row[c]);
-        })());
-      log(`p6.${dstTable}: ${n.toLocaleString()} rows`);
     }
-    lite.close();
+    if (opts.classifications) jobs.push(classificationJob(plan, stock251));
+    if (opts.p6) {
+      jobs.push(tableJob(open(path.join(local, 'p6', 'scenes.sqlite')), SCENES));
+      jobs.push(tableJob(open(path.join(local, 'p6', 'quests.sqlite')), QUESTS));
+    }
+    if (opts.p7) jobs.push(tableJob(open(path.join(local, 'p7', 'world.sqlite')), WORLD));
+    if (opts.docs) jobs.push(documentJob(plan));
+    if (opts.typed || opts.p8) jobs.push(typedJob(plan, { p8Only: !opts.typed }));
+    if (opts.structures) jobs.push(structureJob(local, open));
+    if (!jobs.length) throw Error('No layers selected for import.');
+    await run(jobs);
+  } finally {
+    for (const db of databases) db.close();
   }
 }
 
-async function importP7(client) {
-  const lite = new DatabaseSync(path.join(LOCAL, 'p7', 'world.sqlite'), { readOnly: true });
-  const maps = [
-    ['worlds', 'edb_worlds', ['sid', 'ordinal', 'k', 'path', 'root', 'sha', 'version', 'min_x'],
-      'sid, ordinal, k, path, root, sha, version, min_x'],
-    ['blocks', 'edb_world_blocks', ['sid', 'ordinal', 'k', 'path', 'sha', 'grid_cell', 'descriptor_count'],
-      'sid, ordinal, k, path, sha, grid_cell, descriptor_count'],
-    ['sectors', 'edb_world_sectors', ['sid', 'ordinal', 'k', 'path', 'sha', 'chunks', 'category', 'version'],
-      'sid, ordinal, k, path, sha, chunks, category, version'],
-    ['sector_descriptors', 'edb_world_sector_descriptors',
-      ['block_sid', 'block_ordinal', 'desc_idx', 'sector_key', 'category', 'block_grid_cell', 'num_node_ranges', 'variant_count'],
-      'block_sid, block_ordinal, desc_idx, sector_key, category, block_grid_cell, num_node_ranges, variant_count'],
-    ['sector_variants', 'edb_world_sector_variants',
-      ['block_sid', 'block_ordinal', 'desc_idx', 'var_idx', 'sector_key', 'node_ref', 'variant_id', 'name'],
-      'block_sid, block_ordinal, desc_idx, var_idx, sector_key, node_ref, variant_id, name'],
-    ['inplace_contents', 'edb_world_inplace_contents',
-      ['sid', 'ordinal', 'k', 'path', 'sha', 'inplace_resources_count'],
-      'sid, ordinal, k, path, sha, inplace_resources_count'],
-    ['sector_node_classes', 'edb_world_sector_node_classes', ['class', 'count'], 'class, count'],
-  ];
-  for (const [src, dst, cols, sel] of maps) {
-    await client.query(`DELETE FROM ${dst}`);
-    const n = await copyRows(client, dst, cols,
-      (function* () {
-        for (const row of lite.prepare(`SELECT ${sel} FROM ${src}`).iterate()) yield cols.map((c) => row[c]);
-      })());
-    log(`p7.${dst}: ${n.toLocaleString()} rows`);
+export async function load(client, jobs) {
+  await client.query('BEGIN');
+  try {
+    // A second loader must not interleave its DELETE/COPY with this one.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('edgedb.etl'))");
+    for (const sql of ['schema.sql', 'schema-extras.sql'])
+      await client.query(readFileSync(path.join(HERE, sql), 'utf8'));
+    for (const job of jobs) await job(client);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   }
-  lite.close();
 }
 
 async function main() {
-  const cfg = pgConfig();
-  if (!cfg.password) throw new Error('EDGEDB_PGPASSWORD is not set (no secrets in files; pass it via env)');
-  const client = new Client(cfg);
-  await client.connect();
-  log(`connected to ${cfg.host}:${cfg.port}/${cfg.database} as ${cfg.user}`);
-  await client.query(readFileSync(path.join(ROOT, 'pg', 'schema.sql'), 'utf8'));
-  await client.query(readFileSync(path.join(ROOT, 'pg', 'schema-extras.sql'), 'utf8'));
-  log('schema applied');
-
-  const summary = {};
-  if (!onlyStructures) {
-    for (const catalog of runCatalogs) summary[catalog] = await importCatalog(client, catalog);
-    if (runClassifications) await importClassifications(client);
-    if (runP6) await importP6(client);
-    if (runP7) await importP7(client);
+  const opts = options(process.argv.slice(2));
+  if (opts.help) return console.log(HELP);
+  const root = path.resolve(process.env.EDGEDB_DATA_ROOT || DEFAULT_ROOT);
+  let prepared = false;
+  try {
+    await withInputs(root, opts, async jobs => {
+      prepared = true;
+      if (opts.check) return log('Input checks passed. PostgreSQL was not contacted.');
+      if (!process.env.EDGEDB_PGPASSWORD) throw Error('Set EDGEDB_PGPASSWORD in the environment.');
+      const { Client } = await import('pg');
+      const client = new Client({
+        host: process.env.EDGEDB_PGHOST ?? 'localhost',
+        port: Number(process.env.EDGEDB_PGPORT ?? 5432),
+        user: process.env.EDGEDB_PGUSER ?? 'edgedb',
+        database: process.env.EDGEDB_PGDATABASE ?? 'edgedb',
+        password: process.env.EDGEDB_PGPASSWORD,
+        application_name: 'edgedb-etl',
+      });
+      await client.connect();
+      try {
+        await load(client, jobs);
+        log('ETL complete');
+      } finally {
+        await client.end();
+      }
+    });
+  } catch (err) {
+    if (!prepared) throw Error(`${err.message}\nNo PostgreSQL changes made. Build the selected inputs under ${root}. ` +
+      'For a single published catalog, run node pg/etl.mjs --core-only --catalog stock251 --check. See pg/README.md.');
+    throw err;
   }
-  if (runDocs) await importDocuments(client);
-  if (runTyped) await importTypedExtras(client);
-  if (runDeep) await importDeep(client);
-  if (runStructures) await importStructures(client);
-
-  const counts = await client.query(`
-    SELECT 'catalogs' t, COUNT(*) n FROM edb_catalogs
-    UNION ALL SELECT 'names', COUNT(*) FROM edb_names
-    UNION ALL SELECT 'edges', COUNT(*) FROM edb_edges
-    UNION ALL SELECT 'providers', COUNT(*) FROM edb_providers
-    UNION ALL SELECT 'inspections', COUNT(*) FROM edb_inspections
-    UNION ALL SELECT 'classifications', COUNT(*) FROM edb_classifications
-    UNION ALL SELECT 'scenes', COUNT(*) FROM edb_scenes
-    UNION ALL SELECT 'quest_nodes', COUNT(*) FROM edb_quest_nodes
-    UNION ALL SELECT 'world_sectors', COUNT(*) FROM edb_world_sectors
-    ORDER BY 1`);
-  for (const r of counts.rows) log(`${r.t}: ${Number(r.n).toLocaleString()}`);
-  await client.end();
-  log('ETL complete');
 }
 
-main().catch((err) => { console.error('ETL FAILED:', err.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  main().catch(err => { console.error('ETL FAILED:', err.message); process.exitCode = 1; });

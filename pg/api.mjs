@@ -75,6 +75,26 @@ const pool = new Pool({
 });
 pool.on('error', (err) => { console.error('PostgreSQL idle client error:', err.message); });
 const graph = createGraph(pool);
+let defaultCatalog = 'stock251';
+
+// These sections depend on optional study files. Check the manifest on each
+// request so a running API can pick up an import without a restart.
+const optionalTables = {
+  records: ['s_p4_records.owner', 's_repair_record_names.applied', 's_repair_record_names.synth'],
+  labels: ['s_p4_dictionary.label'],
+  equipment: ['s_selection_equipment.definition'],
+  scripts: ['s_p4_scripts.symbol', 's_p4_scripts.literal'],
+  materials: ['s_materials.material', 's_materials.look', 's_materials.part'],
+  repair_applied_names: ['s_repair_record_names.applied'],
+  repair_synthesized_record: ['s_repair_record_names.synth'],
+  repair_links: ['s_repair_record_names.link'],
+};
+
+async function availableSections() {
+  const result = await pool.query("SELECT schema_name || '.' || table_name AS name FROM edb_struct_import");
+  const loaded = new Set(result.rows.map(row => row.name));
+  return name => !optionalTables[name] || optionalTables[name].every(table => loaded.has(table));
+}
 
 function json(res, status, body) {
   const buf = Buffer.from(JSON.stringify(body, null, 2));
@@ -154,7 +174,7 @@ route('GET', '/api/stats', async (req, res) => {
 
 route('GET', '/api/names', async (req, res, { q }) => {
   const { limit, offset } = paging(q);
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const like = (q.get('like') ?? '').trim();
   const key = q.get('key');
   const params = [catalog];
@@ -177,7 +197,7 @@ route('GET', '/api/names', async (req, res, { q }) => {
 
 route('GET', '/api/edges', async (req, res, { q }) => {
   const { limit, offset } = paging(q);
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const src = q.get('src');
   const dst = q.get('dst');
   if (!src && !dst) return json(res, 400, { error: 'provide src= or dst= (depot: key)' });
@@ -194,7 +214,7 @@ route('GET', '/api/edges', async (req, res, { q }) => {
 
 route('GET', '/api/providers', async (req, res, { q }) => {
   const { limit, offset } = paging(q, 100);
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const key = q.get('key');
   const params = [catalog];
   let where = 'catalog = $1';
@@ -208,7 +228,7 @@ route('GET', '/api/providers', async (req, res, { q }) => {
 
 route('GET', '/api/inspections', async (req, res, { q }) => {
   const { limit, offset } = paging(q, 100);
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const key = q.get('key');
   const status = q.get('status');
   const params = [catalog];
@@ -223,7 +243,7 @@ route('GET', '/api/inspections', async (req, res, { q }) => {
 });
 
 route('GET', '/api/sources', async (req, res, { q }) => {
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const rows = await pool.query(
     'SELECT id, name, stamp, header, size, total, distinct_ids FROM edb_sources WHERE catalog=$1 ORDER BY id', [catalog]);
   json(res, 200, { catalog, sources: rows.rows });
@@ -231,7 +251,7 @@ route('GET', '/api/sources', async (req, res, { q }) => {
 
 route('GET', '/api/classifications', async (req, res, { q }) => {
   const { limit, offset } = paging(q, 50);
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const params = [catalog];
   let where = 'catalog = $1';
   for (const col of ['review', 'kind', 'data_type']) {
@@ -258,7 +278,7 @@ route('GET', '/api/classifications', async (req, res, { q }) => {
 });
 
 route('GET', '/api/classifications/:key', async (req, res, { params, q }) => {
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const r = await pool.query(
     'SELECT key, review, kind, data_type, explanation, evidence FROM edb_classifications WHERE catalog=$1 AND key=$2',
     [catalog, params.key]);
@@ -472,10 +492,11 @@ async function sendTablePage(res, schema, table, q) {
       const arr = [...vals];
       const marks = arr.map((_, i) => `$${i + 1}`).join(',');
       const nameOf = new Map();
-      const dict = await pool.query(
+      const available = await availableSections();
+      const dict = available('labels') && await pool.query(
         `SELECT k, name FROM s_p4_dictionary.label WHERE k IN (${marks})`, arr).catch(() => null);
       if (dict) for (const r of dict.rows) nameOf.set(r.k, r.name);
-      const def = await pool.query(
+      const def = available('equipment') && await pool.query(
         `SELECT k, name, kind FROM s_selection_equipment.definition WHERE k IN (${marks})`, arr).catch(() => null);
       if (def) for (const r of def.rows) if (!nameOf.has(r.k)) nameOf.set(r.k, r.name + (r.kind ? ` (${r.kind})` : ''));
       const depotVals = arr.filter((v) => v.startsWith('depot:'));
@@ -595,7 +616,7 @@ route('GET', '/api/table/:schema/:table', async (req, res, { params, q }) => {
 // --- Whole-database graph: family map (level 0), family class view (level 1), file view (level 2) ---
 
 function graphCatalog(q) {
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   return GRAPH_CATALOGS.includes(catalog) ? catalog : null;
 }
 
@@ -632,7 +653,7 @@ route('GET', '/api/graph/file/:key', async (req, res, { params, q }) => {
 
 route('GET', '/api/graph/:key', async (req, res, { params, q }) => {
   const key = params.key;
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const depth = Math.min(Math.max(Number(q.get('depth') ?? 1) || 1, 1), 3);
   const maxNodes = Math.min(Number(q.get('maxNodes') ?? 300) || 300, 600);
   const maxEdges = Math.min(Number(q.get('maxEdges') ?? 900) || 900, 2000);
@@ -688,7 +709,7 @@ route('GET', '/api/path', async (req, res, { q }) => {
   const to = q.get('to');
   if (!from || !to) return json(res, 400, { error: 'provide from= and to= (depot: keys)' });
   if (from === to) return json(res, 400, { error: 'from and to are the same key' });
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const hops = Math.min(Math.max(Number(q.get('hops') ?? 3) || 3, 1), 4);
   try {
     const r = await pool.query(
@@ -784,13 +805,18 @@ function classificationMatch(tokens, params) {
 route('GET', '/api/search', async (req, res, { q }) => {
   const term = (q.get('q') ?? '').trim();
   if (term.length < 2) return json(res, 400, { error: 'query must be at least 2 characters' });
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const wantedPer = Math.trunc(Number(q.get('per') ?? 15));
   const per = Math.min(Math.max(Number.isFinite(wantedPer) && wantedPer > 0 ? wantedPer : 15, 1), 50);
   const deep = q.get('deep') === '1';
   const { tokens, phrase } = searchQuery(term);
   const out = { q: term, catalog, tokens, sections: [] };
+  const available = await availableSections();
   const block = async (name, sql, params, map) => {
+    if (!available(name)) {
+      out.sections.push({ section: name, rows: [], unavailable: true });
+      return;
+    }
     try {
       const r = await pool.query(sql, params);
       out.sections.push({ section: name, rows: r.rows.map(map) });
@@ -1023,13 +1049,18 @@ route('GET', '/api/search', async (req, res, { q }) => {
 
 route('GET', '/api/key/:key', async (req, res, { params, q }) => {
   const key = params.key;
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   const out = { key, catalog, sections: [] };
+  const available = await availableSections();
   const block = async (name, sql, params2, pick) => {
+    if (!available(name)) return;
     try {
       const r = await pool.query(sql, params2);
       if (r.rows.length) out.sections.push({ section: name, rows: r.rows.map(pick) });
-    } catch (err) { /* skip unavailable block */ }
+    } catch (err) {
+      if (!optionalTables[name]) throw err;
+      out.sections.push({ section: name, rows: [], error: String(err.message).split('\n')[0] });
+    }
   };
   await Promise.all([
     block('names', 'SELECT catalog, k, name, origin FROM edb_names WHERE k=$1 ORDER BY catalog', [key], (x) => x),
@@ -1216,7 +1247,7 @@ route('GET', '/api/preview', async (req, res) => {
 
 route('GET', '/api/preview/:key', async (req, res, { params, q }) => {
   const key = String(params.key ?? '');
-  const catalog = q.get('catalog') ?? 'stock251';
+  const catalog = q.get('catalog') ?? defaultCatalog;
   if (!/^depot:(0|[1-9][0-9]{0,19})$/.test(key) || BigInt(key.slice(6)) >= (1n << 64n)) {
     return previewJson(res, 400, {
       error: 'Expected one depot: key with a decimal unsigned 64-bit ID.', code: 'bad_request',
@@ -1412,12 +1443,13 @@ const server = createServer((req, res) => {
   handle(req, res).catch((e) => json(res, 500, { error: e.message }));
 });
 
-pool.query('SELECT 1').then(() => {
+pool.query("SELECT catalog FROM edb_catalogs WHERE catalog IN ('stock25','stock251') ORDER BY catalog DESC").then(({ rows }) => {
+  defaultCatalog = rows[0]?.catalog ?? 'stock251';
   server.listen(PORT, '127.0.0.1', () => console.log(`EDGEdb API listening on http://127.0.0.1:${PORT}`));
   // warm the stats cache in the background so the first visitor does not wait on the 10M-row COUNT
   computeStats().then((b) => { statsCache = b; statsCacheAt = Date.now(); }).catch(() => {});
   // warm the graph map (takes ~15 s on stock251) so the first /graph visitor does not wait
-  graph.warm('stock251');
+  if (rows.length) graph.warm(defaultCatalog);
 }).catch((err) => {
   console.error('API failed to connect to PostgreSQL:', err.message);
   process.exit(1);

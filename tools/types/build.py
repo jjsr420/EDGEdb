@@ -13,6 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from edgedb.storage import HOME, exclusive
+from edgedb.paths import bridge_paths
 from edgedb.types_index import BRIDGE, CORE, RED4, SCHEMA, SCOPE, describe_type, split_expression
 
 DDL = """
@@ -127,11 +128,10 @@ def build(bridge, home=HOME):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--bridge', type=Path, help='Directory containing the two pinned WolvenKit DLLs')
+    parser.add_argument('--bridge', type=Path, help='REDbridge folder or executable (default EDGEDB_REDBRIDGE or EDGEkit in APPDATA)')
     args = parser.parse_args()
-    bridge = args.bridge
-    if bridge is None:
-        if not os.environ.get('APPDATA'):
-            parser.error('Supply --bridge when APPDATA is unavailable')
-        bridge = Path(os.environ['APPDATA']) / 'EDGEkit/User/globalStorage/edgemodders.redcode-cyberpunk/bridge' / BRIDGE
+    try:
+        bridge, _ = bridge_paths(args.bridge)
+    except ValueError as error:
+        parser.error(str(error))
     print(json.dumps(build(bridge), indent=2))

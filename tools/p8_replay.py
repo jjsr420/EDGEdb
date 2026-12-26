@@ -2,6 +2,7 @@
 
 Strictly offline: never launches the game, touches saves, or authorizes live observation.
 Run from EDGEdb:
+    python.exe -B tools/p8_replay.py --public --check
     python.exe -B tools/p8_replay.py [--check]
 """
 from __future__ import annotations
@@ -27,6 +28,8 @@ PRED_OUT = PLAN / 'p8-predictions.json'
 REPORT_OUT = PLAN / 'p8-synthetic-replay.json'
 TOUT = ROOT / 'artifacts/Observations.html'
 CAT = 'stock251'
+PUBLIC_PREDICTIONS = ROOT / 'tests' / 'fixtures' / 'p8' / 'p8-predictions.json'
+SYNTHETIC_SHA256 = '88450b64f20272ab7cc264b94e63732ca534263e28913006114bcabdf841fe49'
 SCOPE = ('P8.1 offline observation specification & synthetic replay only. No live game run, debugger, deployment, or save '
          'access is authorized. Every prediction pins real stock 2.51 IDs, snapshot and generation digests.')
 
@@ -219,11 +222,23 @@ def render(predictions, report):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--public', action='store_true', help='Replay the bundled historical predictions without private sources.')
     args = ap.parse_args()
-    preds = build_predictions()
+    if not args.public and not (HOME / 'structures/current.json').is_file():
+        ap.error('Missing private catalog. Use --public --check for the bundled synthetic replay.')
+    preds = json.loads(PUBLIC_PREDICTIONS.read_bytes()) if args.public else build_predictions()
     report = run_synthetic_replay(preds)
-    p_bytes = (json.dumps(preds, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
     r_bytes = (json.dumps(report, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
+    if args.public:
+        if sha256(r_bytes).hexdigest() != SYNTHETIC_SHA256:
+            raise SystemExit('Bundled synthetic replay differs from its historical result')
+        if args.check:
+            print(json.dumps({'ok': True, 'synthetic': True, 'counts': report['counts'],
+                              'mismatchRejectionVerified': report['mismatchRejectionVerified']}))
+        else:
+            sys.stdout.buffer.write(r_bytes)
+        return
+    p_bytes = (json.dumps(preds, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
     h_bytes = render(preds, report).encode('utf-8')
     if args.check:
         need(PRED_OUT.exists() and PRED_OUT.read_bytes() == p_bytes, 'p8-predictions.json is out of date')

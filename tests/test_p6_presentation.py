@@ -17,6 +17,7 @@ class P6PresentationTest(unittest.TestCase):
         self.assertEqual(classify_dialogue_availability(installed, keys, 'en', 'depot:999'), 'missing-dialogue-key')
         self.assertEqual(classify_dialogue_availability(installed, keys, 'de', 'depot:123'), 'missing-language-pack')
 
+    @unittest.skipUnless(PRES.is_file(), 'Requires the P6 presentation study')
     def test_generated_p6_presentation_invariants(self):
         data = json.loads(PRES.read_bytes())
         self.assertEqual(data['schema'], 1)

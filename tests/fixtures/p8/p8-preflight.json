@@ -1,0 +1,11 @@
+{
+  "schema": "edgedb.p8-preflight.1",
+  "experimentId": "p8-boundary-squad-fence-base-01",
+  "boundaryApproved": true,
+  "exeSha256Observed": "d9e567071cf23b4d7ba2cc6c2e9c2333da43292aba3a5a5405c4752b90d299b2",
+  "exeMatchesPin": true,
+  "preflightPassed": true,
+  "liveRunPerformed": false,
+  "runtimeClaimsMade": false,
+  "unrecordedPluginsCount": 0
+}

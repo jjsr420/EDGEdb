@@ -8,12 +8,13 @@ import argparse, json, re, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from tools.resolve_writes import PLAN as PRIOR, require, Bundle, Body, classes, Unknown, uint, Resolution
 from tools.p4_receivers import ROOTS, DEST, DISPATCH, code, constant_bool, jumps, open_readonly
 from tools.p4_context import argument_slices
 
 PLAN = ROOT/'planning/trace-dispatch.json'
-SDK_ROOTS = {'stock25':ROOTS['stock25'],'stock251':Path('E:/2077/Cyberpunk 2077')}
+SDK_ROOTS = {'stock25':ROOTS['stock25'],'stock251':fresh_root()}
 GAME, SDK = '1423049311', '1597316373'
 AND = 'OperatorLogicAnd;BoolSkipBool;Bool'
 OR = 'OperatorLogicOr;BoolSkipBool;Bool'

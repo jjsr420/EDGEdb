@@ -11,6 +11,7 @@ from struct import unpack_from
 import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from edgedb.storage import current,open_readonly,HOME
 from edgedb.stock import manifest,approved,game_root
 from edgedb.rdar import read_archive
@@ -20,7 +21,7 @@ PLAN=ROOT/'planning'
 DEST=HOME/'structures'
 CAT='stock251'
 BUILD='3.0.5832351'
-FRESH=Path(r'E:\2077\Cyberpunk 2077')
+FRESH=fresh_root()
 OUT=PLAN/'fresh-imports.json'
 
 

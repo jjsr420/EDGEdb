@@ -16,6 +16,7 @@ class P7WorldTest(unittest.TestCase):
         self.assertAlmostEqual(parse_float('-123.5'), -123.5)
         self.assertIsNone(parse_float('bad'))
 
+    @unittest.skipUnless(WORLD.is_file(), 'Requires the P7 world study')
     def test_generated_p7_world_invariants(self):
         data = json.loads(WORLD.read_bytes())
         self.assertEqual(data['schema'], 1)

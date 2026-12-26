@@ -69,7 +69,7 @@ def rehearse_atomic_rollback():
 
         # Open reader against stock251
         active_before = json.loads(ptr.read_text(encoding='utf-8'))
-        reader = sqlite3.connect(f"file:{root / active_before['file']}?mode=ro", uri=True)
+        reader = sqlite3.connect((root / active_before['file']).resolve().as_uri() + '?mode=ro', uri=True)
         try:
             read_before = reader.execute("SELECT v FROM meta WHERE k='build'").fetchone()[0]
 
@@ -84,7 +84,7 @@ def rehearse_atomic_rollback():
 
         # New reader sees stock25 cleanly
         active_after = json.loads(ptr.read_text(encoding='utf-8'))
-        reader2 = sqlite3.connect(f"file:{root / active_after['file']}?mode=ro", uri=True)
+        reader2 = sqlite3.connect((root / active_after['file']).resolve().as_uri() + '?mode=ro', uri=True)
         try:
             read_after = reader2.execute("SELECT v FROM meta WHERE k='build'").fetchone()[0]
         finally:
@@ -106,7 +106,7 @@ def rehearse_atomic_rollback():
 
 def compute_tweakdb_edition_diff(versions_db_path):
     """P9.1 / P9.2 / P9.5 read-only base vs ep1 TweakDB patch diff from p4-versions.sqlite."""
-    con = sqlite3.connect(f'file:{Path(versions_db_path)}?mode=ro', uri=True)
+    con = sqlite3.connect(Path(versions_db_path).resolve().as_uri() + '?mode=ro', uri=True)
     try:
         meta = dict(con.execute('SELECT * FROM metadata').fetchall())
         editions = {}
@@ -166,8 +166,8 @@ def compute_tweakdb_edition_diff(versions_db_path):
 
 def compute_catalog_diff(db25_path, db251_path, versions_db_path=None):
     """P9.1 + P9.2 + P9.4 read-only diff between pinned stock25 and stock251 SQLite catalogs."""
-    c25 = sqlite3.connect(f'file:{Path(db25_path)}?mode=ro', uri=True)
-    c251 = sqlite3.connect(f'file:{Path(db251_path)}?mode=ro', uri=True)
+    c25 = sqlite3.connect(Path(db25_path).resolve().as_uri() + '?mode=ro', uri=True)
+    c251 = sqlite3.connect(Path(db251_path).resolve().as_uri() + '?mode=ro', uri=True)
     try:
         info25 = json.loads(dict(c25.execute('SELECT k, v FROM meta'))['info'])
         info251 = json.loads(dict(c251.execute('SELECT k, v FROM meta'))['info'])

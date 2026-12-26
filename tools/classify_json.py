@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from edgedb.paths import fresh_root
 from edgedb.names import depot_id
 from edgedb.stock import game_root
 from edgedb.storage import HOME, current, open_readonly
@@ -267,7 +268,7 @@ def build(root):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('root',type=Path,nargs='?',default=Path(r'E:\2077\Cyberpunk 2077'))
+    parser.add_argument('root',type=Path,nargs='?',default=fresh_root())
     parser.add_argument('--check',action='store_true')
     args=parser.parse_args()
     doc=build(args.root)

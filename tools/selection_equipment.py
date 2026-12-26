@@ -9,10 +9,11 @@ sys.path.insert(0,str(ROOT))
 from tools.index_packages import ROOTS,DEST,open_readonly
 from edgedb.sector_nodes import _vlq
 from edgedb.names import depot_id,decode_kark,_ASSEMBLY,_read_known
+from edgedb.paths import development_bridge
 from edgedb.hud import stylesheet
 from tools.impact_components import require
 from tools.impact_join import read_info_for
-BRIDGE=ROOT.parent/'EDGEkit-dev/runtime/REDbridge'
+BRIDGE = development_bridge()
 SCHEMA=DEST/'selection_equipment.schema.json'
 DB=DEST/'selection-equipment.sqlite'
 REPORT=ROOT/'planning/selection-equipment.json'

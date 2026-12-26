@@ -3,6 +3,7 @@ from collections import defaultdict,Counter
 from contextlib import ExitStack,closing
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -26,7 +27,8 @@ def schema(kinds):
     lib=BRIDGE/'WolvenKit.RED4.dll'
     path=Path(__file__).with_name('repair_defaults.ps1')
     result=subprocess.run(['pwsh.exe','-NoProfile','-NonInteractive','-Command',
-           '$input | & "'+str(path)+'" -Library "'+str(lib)+'"'],input=json.dumps(kinds)+'\n',
+           '$input | & $env:EDGEDB_DEFAULTS_SCRIPT -Library $env:EDGEDB_RED4_DLL'],input=json.dumps(kinds)+'\n',
+           env=dict(os.environ,EDGEDB_DEFAULTS_SCRIPT=str(path),EDGEDB_RED4_DLL=str(lib)),
            capture_output=True,text=True)
     if result.returncode:
         raise ValueError(result.stderr[:600])

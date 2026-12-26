@@ -10,6 +10,7 @@ from .storage import HOME
 from .stock import game_root,manifest,check_space
 from .deep import verify_source
 from .rdar import _HEADER,read_archive
+from .paths import bridge_paths
 
 
 def reply(stream):
@@ -78,7 +79,7 @@ def _stage_game(source,folder,inventory):
 
 @contextmanager
 def private(game,inventory,timeout=120):
-    exe = Path(os.environ['APPDATA'])/'EDGEkit/User/globalStorage/edgemodders.redcode-cyberpunk/bridge/0.24.0/REDbridge.exe'
+    _, exe = bridge_paths()
     with TemporaryDirectory(prefix='bridge-',dir=HOME) as stage:
         game = _stage_game(game,Path(stage),inventory).resolve(strict=True)
         # REDbridge checks for this pathname. No game code is copied or run.

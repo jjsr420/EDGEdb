@@ -4,14 +4,16 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-R2 = json.loads((ROOT/'planning/p4-r2-boundaries.json').read_bytes())
-R1 = json.loads((ROOT/'planning/p4-r1-boundaries.json').read_bytes())
-TRIAGE = json.loads((ROOT/'planning/p4-resource-triage.json').read_bytes())
+R2 = ROOT / 'planning' / 'p4-r2-boundaries.json'
+R1 = ROOT / 'planning' / 'p4-r1-boundaries.json'
+TRIAGE = ROOT / 'planning' / 'p4-resource-triage.json'
 
 
+@unittest.skipUnless(R2.is_file(), 'Requires the saved R2 boundaries')
 class DraftedBoundaries(unittest.TestCase):
-    def setUp(self):
-        self.d = R2
+    @classmethod
+    def setUpClass(cls):
+        cls.d = json.loads(R2.read_bytes())
 
     def test_draft_needs_approval_and_has_not_run(self):
         self.assertEqual(self.d['schema'], 'edgedb.boundary.1')
@@ -25,14 +27,17 @@ class DraftedBoundaries(unittest.TestCase):
         self.assertEqual(self.d['precedent'], 'docs/P4_R1_BOUNDARIES.md')
         self.assertEqual(self.d['runbook'], 'docs/P4_R2_RUNBOOK.md')
 
+    @unittest.skipUnless(R1.is_file() and TRIAGE.is_file(), 'Requires R1 boundaries and P4 resource triage')
     def test_shared_guardrails_carry_over_from_r1(self):
+        prior = json.loads(R1.read_bytes())
+        triage = json.loads(TRIAGE.read_bytes())
         for key in ('pins','environment','isolation','stopConditions','recovery','labels','labelRules',
                     'visualVerification','dataCollected','notCollected'):
-            self.assertEqual(self.d['shared'][key], R1['shared'][key], key)
+            self.assertEqual(self.d['shared'][key], prior['shared'][key], key)
         self.assertEqual(self.d['shared']['pins']['executableSha256'],
                          'd9e567071cf23b4d7ba2cc6c2e9c2333da43292aba3a5a5405c4752b90d299b2')
-        self.assertEqual(self.d['shared']['pins']['snapshot'], TRIAGE['snapshot'])
-        self.assertEqual(self.d['shared']['pins']['generation'], TRIAGE['generation'])
+        self.assertEqual(self.d['shared']['pins']['snapshot'], triage['snapshot'])
+        self.assertEqual(self.d['shared']['pins']['generation'], triage['generation'])
         self.assertEqual(len(self.d['shared']['stopConditions']), 5)
         cet=[e for e in self.d['shared']['declaredEnvironment'] if 'CET' in e['name']]
         self.assertGreaterEqual(len(cet), 29)
@@ -59,13 +64,13 @@ class DraftedBoundaries(unittest.TestCase):
         self.assertEqual(subjects['p4-r2-sector-prop-proxy']['key'], 'depot:10081102546057826939')
         self.assertEqual(subjects['p4-r2-lipsync-absent-key']['key'], 'depot:14279459194675414880')
         self.assertEqual(subjects['p4-r2-material-no-ancestor']['key'], 'depot:10920329654427998189')
-        index = {r['key']: r for r in TRIAGE.get('thinCoverage', [])}
         for e in self.d['experiments']:
             self.assertTrue(e['controls']['positive'] and e['controls']['negative'])
             for label in ('observed', 'contradicted', 'unobserved'):
                 self.assertIn(label, e['successCriteria'])
             self.assertTrue(e['subject']['why'])
 
+    @unittest.skipUnless((ROOT / 'planning/classifications.json').is_file(), 'Requires P4 classifications')
     def test_subjects_were_open_rows_at_drafting_and_are_closed_by_the_run(self):
         index = json.loads((ROOT/'planning/classifications.json').read_bytes())
         by_key = {r['key']: r for r in index['resources']}

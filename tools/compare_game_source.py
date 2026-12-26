@@ -11,7 +11,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgedb.stock import approved, version
-from tools.source_files import SOURCES
+from edgedb.paths import DEFAULT_STOCK_ROOTS
+from tools.source_files import SOURCES as ACTIVE_SOURCES
+
+# Relocating a catalog must not reclassify its historical copy as independent.
+SOURCES = dict(ACTIVE_SOURCES)
+for name, original in DEFAULT_STOCK_ROOTS.items():
+    if original != SOURCES[name]:
+        SOURCES['original-' + name] = original
 
 EXECUTABLE = 'bin/x64/Cyberpunk2077.exe'
 CACHES = {'r6/cache/final.redscripts', 'r6/cache/tweakdb.bin', 'r6/cache/tweakdb_ep1.bin'}

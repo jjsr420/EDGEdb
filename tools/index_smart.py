@@ -14,13 +14,15 @@ sys.path.insert(0,str(ROOT))
 
 from edgedb.deep import read_part,verify_source
 from edgedb.names import decode_kark
+from edgedb.paths import stock_roots
 from edgedb.smart import decode,pack,unpack,require,VERSION,ROOT_TYPE
 from edgedb.storage import current,HOME,open_readonly,exclusive,fingerprint
 from edgedb.stock import stamp,check_space
 from edgedb.structures import Objects
 
 BASE=HOME/'structures'
-ROOTS={'stock251':Path(r'E:\2077NewOrleans'),'stock25':Path(r'E:\Project_Re2077\Cyberpunk 2077')}
+# Preserve the original 2.51-first order when deduplicating shared smart objects.
+ROOTS=dict(reversed(stock_roots().items()))
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS maps(id INTEGER PRIMARY KEY, sha TEXT UNIQUE, stats TEXT, data BLOB);
 CREATE TABLE IF NOT EXISTS uses(target TEXT, id INTEGER, payload BLOB);

@@ -12,7 +12,7 @@ const sources = [
   ['ROADMAP.md', 'Roadmap'],
   ['docs/ARCHITECTURE.md', 'Architecture'],
   ['docs/VERIFICATION.md', 'Verification'],
-  ['HANDOFF.md', 'Two workers']
+  ['HANDOFF.md', 'Handoff']
 ];
 const ids = new Set();
 const phases = [];
@@ -47,7 +47,7 @@ for (const [file, group] of sources) {
     links.push('<a href="#' + id + '">' + badge + escape(title) + '</a>');
     const markup = marked.parse(body, { gfm: true })
       .replaceAll('href="../', 'href="')
-      .replaceAll('href="HANDOFF.md"', 'href="#worker-start"')
+      .replaceAll('href="HANDOFF.md"', 'href="#start-here"')
       .replaceAll('<table>', '<div class="table" tabindex="0" role="region" aria-label="Scrollable data table"><table>')
       .replaceAll('</table>', '</table></div>')
       .replaceAll('<p><strong>Exit</strong>', '<p class="exit"><strong>Exit</strong>')

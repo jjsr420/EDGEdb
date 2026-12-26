@@ -3,7 +3,37 @@
 EDGEdb is an offline, read-only index of the shipped Cyberpunk 2077 files (stock 2.5 and 2.51).
 It records every stored file copy, the import links between files, names, TweakDB records, materials, scenes, world sectors, quest resources, and the evidence for keys that files ask for but the build lacks.
 
-Every count describes files on disk. Nothing here claims runtime behaviour of the game.
+Stock results describe files on disk. [The P8 study](docs/P8_REPRODUCTION.md) separately preserves one scoped runtime observation.
+
+[Script order](docs/RUN_ORDER.md) · [Tool versions and game provenance](docs/TOOLCHAIN.md) · [149 study guides](docs/STUDY_INDEX.md) · [Handoff](HANDOFF.md) · [Reference counts](CHECKPOINT.md)
+
+## Build from a game folder
+
+You can rebuild the core database from one supported game installation. Each build needs Windows x64, 64-bit Python 3.12+, a matching stock game including EP1, and the two pinned DLLs from REDbridge 0.24.0. Check [the file versions, hashes and default locations](docs/TOOLCHAIN.md) first. The older `2.5_RedModFix` catalog came from a retained GOG copy. The project includes no game downloader, downgrade tool or game files.
+
+Run from the repository root. Substitute your installation. The wrapper recognizes `stock25` or `stock251` from the executable. Supply `--bridge` with the REDbridge directory or executable if it is outside the default EDGEkit location.
+
+```powershell
+$game = 'D:\Games\Cyberpunk 2077'
+python -B tools/rebuild.py --game-root $game --check
+python -B tools/rebuild.py --game-root $game
+python -B -m edgedb catalogs
+python -B -m edgedb serve --port 8765
+```
+
+The optional `--check` verifies 60 stock inputs, the dictionary and decoder without writing. The build runs `scan` and `deepen`, reconciles references and checks the published SQLite counts. It reads the stock files multiple times. Keep the installation unchanged during the build and allow space for the inventory, ledger, staged database and final snapshot. Open <http://127.0.0.1:8765/> for SQLite.
+
+Repeat the build command after an interruption. A matching active database is revalidated and reused. To move the active pointer to a different input set, use a separate checkout or specify `--rebuild`. The previous snapshot remains on disk. For PostgreSQL, follow [the import steps](#loading-the-database) or add `--postgres` to the build after configuring `pg/` and the database connection. This option replaces the selected catalog's core rows.
+
+## Reproduce the P8 report without a game
+
+```powershell
+python -B tools/p8_replay.py --public --check
+python -B tools/p8_report.py --public --check
+python -B tools/p8_report.py --public
+```
+
+The first two commands check the synthetic replay and rollup offline. The third writes `planning/p8-exit.json` and [the P8 report](docs/P8_EXIT.md) from four redacted fixtures. It refuses to overwrite conflicting outputs. One prediction was observed and fourteen remain unobserved. The public JSON retains those results and excludes private machine details. See [how the original report was made](docs/P8_REPRODUCTION.md).
 
 ## Repository layout
 
@@ -25,7 +55,7 @@ The web app lives in [`pg/`](pg/). It is a Node.js server with a browser front e
 
 It needs only:
 
-- Node.js 24 or newer, and the packages in `pg/package.json` (`npm install`);
+- Node.js 24 or newer, and the packages in `pg/package.json` (`npm ci`);
 - a PostgreSQL database with the `edb_*` tables loaded;
 - the files inside `pg/` itself.
 
@@ -38,7 +68,7 @@ Start it:
 
 ```powershell
 cd pg
-npm install
+npm ci
 $env:EDGEDB_PGHOST='localhost'; $env:EDGEDB_PGPORT='5432'
 $env:EDGEDB_PGUSER='edgedb'; $env:EDGEDB_PGDATABASE='edgedb'
 $env:EDGEDB_PGPASSWORD='<password>'
@@ -55,29 +85,28 @@ Open <http://127.0.0.1:8787/>. The main pages are:
 | Built-in documentation | `/docs.html` |
 | Legacy SQL console | `/console` |
 
-With the API running, check the data routes, page routes and static assets:
+With the API running, check the loaded catalogs and data routes:
 
 ```powershell
-node test-api.mjs
+node test-core.mjs
 ```
 
-The script prints one `OK` line per check and ends with `ALL PASS` when every check succeeds (or `N FAILURES` and a non-zero exit code). `npm test` in `pg/` runs the same script.
+`node test-api.mjs` and `npm test` in `pg/` run the larger smoke suite for a fully populated historical study.
 
 ### Loading the database
 
-`etl.mjs` builds or refreshes the PostgreSQL tables. Its inputs are local data that is not in this repository:
-
-- `.local/` — SQLite catalogs and catalog pointers (`stock25.json`, `stock251.json`, ...);
-- `planning/` — evidence JSON files and planning documents.
-
-`etl.mjs` applies `pg/schema.sql` and `pg/schema-extras.sql` itself. Set the five `EDGEDB_PG*` variables from the section above, create the PostgreSQL role and database once, then run:
+Create a dedicated PostgreSQL database and role. Use the `EDGEDB_PG*` settings above. From the repository root, run the following for 2.51. Substitute `stock25` for the older build. The first ETL command checks the source without contacting PostgreSQL.
 
 ```powershell
-cd pg
-node etl.mjs
+npm ci --prefix pg
+node pg/etl.mjs --core-only --catalog stock251 --check
+node pg/etl.mjs --core-only --catalog stock251
+node pg/api.mjs
+# Run in a second terminal from the repository root
+node pg/test-core.mjs
 ```
 
-See [`pg/README.md`](pg/README.md) for every route, table, environment variable and ETL flag.
+The importer applies both schemas and commits the selected changes in one transaction. Optional `--deep --catalog stock251` loads the matching ledger. `--p8` loads the generated report. A bare `node pg/etl.mjs` expects both catalogs, classifications, P6 and P7 inputs. See [the import matrix](docs/RUN_ORDER.md#7-populate-postgresql-for-the-web-explorer) and [the API guide](pg/README.md).
 
 ## Use from EDGEkit
 
@@ -105,7 +134,7 @@ Steps for one EDGEkit editor:
 3. Open the **EDGEdatabase** icon in the activity bar and type two or more characters.
 4. If the API uses another address, set **EDGEdatabase: Api Url** in the settings. New searches use the new address.
 
-The extension source is in `clients/edgedatabase/src/extension.ts`. To rebuild it, run `npm install` and `npm run build` in `clients/edgedatabase/`. `npm run package` writes a new `.vsix` to `dist/` and downloads `@vscode/vsce` for that step. The `edgedatabase-0.1.1.vsix` file next to the extension README is the build of version 0.1.1. To test the extension logic without the editor, run `node test-ext.cjs` in the same folder after `npm run build`. The test reads the API at `http://127.0.0.1:8787` with the local data loaded.
+The extension source is in `clients/edgedatabase/src/extension.ts`. To rebuild it, run `npm ci` and `npm run build` in `clients/edgedatabase/`. `npm run package` writes a new `.vsix` to `dist/` and downloads `@vscode/vsce` for that step. The `edgedatabase-0.1.1.vsix` file next to the extension README is the build of version 0.1.1. To test the extension logic without the editor, run `node test-ext.cjs` in the same folder after `npm run build`. The test reads the API at `http://127.0.0.1:8787` with the local data loaded.
 
 An EDGEkit tool can also connect in these ways:
 
@@ -128,20 +157,18 @@ On Windows, `Open EDGEcore.cmd` runs the same two commands. Some prebuilt reader
 
 ## Tests
 
-- Web API and pages: start `node api.mjs` in `pg/`, then run `node test-api.mjs` in `pg/`.
-- Python: `python -m unittest discover -s tests` from the repository root. On a clean clone, 757 tests run: 563 pass, 101 skip, 14 fail and 79 error. 92 of the 93 failures and errors come from files that are not in this repository: the local data (`planning/`, `.local/`, `artifacts/`, `docs/`) or the working notes (`HANDOFF.md`, `CHECKPOINT.md`). The other one is a check in `tests/test_p6_anim_join.py` that looks for old status lines in `README.md`; those lines are now in `PROJECT_STATUS.md`.
+Run these from the repository root. The Python suite and importer fixtures work without a game installation. The Python suite reports skips for tests that require additional local studies. The core API smoke test above requires an imported database.
 
-## What is not in this repository
+```powershell
+python -B -m unittest discover -s tests
+npm ci --prefix pg
+node --test pg/test-etl.mjs
+npm ci
+npm run check:roadmap
+```
 
-The database, the generated reports and the study notes stay on the machine that built them:
+## Reconstruction limits
 
-| Folder | Size | Content |
-| --- | ---: | --- |
-| `.local/` | ~37 GB | SQLite catalogs, PostgreSQL data directory, local team state |
-| `artifacts/` | ~16 GB | Generated HTML reports, readers and images |
-| `planning/` | ~0.7 GB | Evidence JSON and planning documents |
-| `docs/` | ~1 MB | 149 study guides for the phases and data questions |
+This checkout contains the code, public study guides and a redacted P8 evidence set. It excludes the original `.local/` databases, `artifacts/` reports, `planning/` archive, private session logs and binaries. Links to generated outputs in older status pages and readers require those local files.
 
-Links in `PROJECT_STATUS.md`, `ROADMAP.md`, `ROADMAP.html`, `REPORT.html` and the generated readers that point to `docs/`, `artifacts/`, `planning/`, or working notes such as `HANDOFF.md` and `CHECKPOINT.md` need files that are not in this repository. Some scripts in `tools/` read the same folders and also need them to run.
-
-No game files are shipped. Catalogs are built locally from your own game installation; see [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for the workflow notes and [`pg/README.md`](pg/README.md) for the database import steps.
+A game folder can reproduce the core graph. Historical classifications also depend on saved comparisons, observations and review decisions. Snapshot identifiers can differ across machines. [The run order](docs/RUN_ORDER.md) separates the catalog build, optional indexes, historical studies and database imports. [The checkpoint](CHECKPOINT.md) lists comparable counts.

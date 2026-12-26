@@ -6,13 +6,14 @@ import json,sys,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from edgedb.names import depot_id
 from edgedb.storage import open_readonly
 from edgedb.structures import frame
 from tools.re_record_lookup import BUILD,CAT,EXE_SHA,HOME,Image,current,game_root,need
 
 DEST=ROOT/'planning/re-world-paths.json'
-GAME=Path(r'E:\2077\Cyberpunk 2077')
+GAME=fresh_root()
 STORE=HOME/'structures'
 
 

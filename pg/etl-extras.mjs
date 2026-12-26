@@ -1,293 +1,259 @@
-// "Everything" import phases for the EDGEdb PostgreSQL load: document store,
-// typed extras (P5/P5xP6/P8), the deep study, and a generic structures importer.
-// Imported by etl.mjs.
-import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+// Additional import layers. Each job prepares its inputs before any PostgreSQL writes.
+import { createHash } from 'node:crypto';
+import { createReadStream, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '..');
-const PLAN = path.join(ROOT, 'planning');
-const LOCAL = path.join(ROOT, '.local');
+import { pipeline } from 'node:stream/promises';
 
 const timer = Date.now();
-export const log = (m) => console.log(`[${((Date.now() - timer) / 1000).toFixed(1)}s] ${m}`);
+export const log = m => console.log(`[${((Date.now() - timer) / 1000).toFixed(1)}s] ${m}`);
 
-export function csvField(v) {
+export function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw Error(`Cannot read ${file} (${err.message})`);
+  }
+}
+
+function csvField(v) {
   if (v === null || v === undefined) return '\\N';
-  let s = String(v);
-  if (/[\\\t\n\r]/.test(s)) {
-    s = s.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
-  }
-  return s;
+  const s = String(v);
+  return /[\\\t\n\r]/.test(s)
+    ? s.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r')
+    : s;
 }
 
-// Batched multi-row INSERT fallback when no COPY stream is available.
-export async function batchInsert(client, insertSql, rows, size = 1000) {
-  for (let i = 0; i < rows.length; i += size) {
-    const chunk = rows.slice(i, i + size);
-    const values = [];
-    const params = [];
-    for (const r of chunk) {
-      const base = params.length;
-      values.push(`(${r.map((_, j) => `$${base + j + 1}`).join(',')})`);
-      params.push(...r);
+// COPY text preserves integer precision, tabs and backslashes. A failed source
+// iterator must abort COPY too, or a ROLLBACK can wait behind an open stream.
+export async function copyRowsStream(client, target, columns, rows) {
+  const batch = Number(process.env.EDGEDB_ETL_BATCH ?? 2000);
+  const { from: copyFrom } = await import('pg-copy-streams');
+  const stream = client.query(copyFrom(`COPY ${target} (${columns.join(',')}) FROM STDIN`));
+  let n = 0;
+  function* chunks() {
+    let buffer = '';
+    for (const values of rows) {
+      buffer += values.map(csvField).join('\t') + '\n';
+      ++n;
+      if (n % 500000 === 0) log('Streaming ' + target + ': ' + n.toLocaleString() + ' rows');
+      if (n % batch === 0 || buffer.length >= (1 << 20)) {
+        yield buffer;
+        buffer = '';
+      }
     }
-    await client.query(`${insertSql} VALUES ${values.join(',')}`, params);
+    if (buffer) yield buffer;
   }
+  await pipeline(chunks(), stream);
+  return n;
 }
 
-const IDENT_SAFE = /^[a-z_][a-z0-9_]*$/;
+export const deepTables = [
+  ['result', 'edb_deep_result', 'sid,ordinal,k,status,kind,version,flags,imports,embedded,reason,sha'],
+  ['links', 'edb_deep_links', 'sid,ordinal,pos,dst,byte,flags,className,path,owners',
+    'sid,ordinal,pos,dst,byte,flags,class_name,path,owners'],
+  ['progress', 'edb_deep_progress', 'sid,next,idx'],
+];
 
-function sampleType(lite, table, col) {
-  const stmt = lite.prepare(`SELECT "${col}" AS v FROM "${table}" WHERE "${col}" IS NOT NULL LIMIT 100`);
-  if (typeof stmt.setReadBigInts === 'function') stmt.setReadBigInts(true);
+// Python names a ledger by its input identity, then pins the digest of the
+// finished SQLite file in the published catalog. These are different hashes.
+export async function deepFile(local, catalog, digest) {
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw Error(`Missing deep ledger digest for ${catalog}`);
+  const dir = path.join(local, 'deep');
+  const names = readdirSync(dir).filter(name => name.startsWith(catalog + '-') &&
+    /^[0-9a-f]{64}\.sqlite$/.test(name.slice(catalog.length + 1)));
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(file)) hash.update(chunk);
+    if (hash.digest('hex') === digest) return file;
+  }
+  throw Error(`No matching deep ledger for ${catalog} in ${dir} (SHA-256 ${digest}).`);
+}
+
+export function documentJob(plan) {
+  const files = readdirSync(plan).filter(f => f.endsWith('.json')).sort();
+  if (!files.length) throw Error(`No planning JSON found in ${plan}`);
+  for (const file of files) readJson(path.join(plan, file));
+  return async client => {
+    await client.query('DELETE FROM edb_documents');
+    for (const file of files) {
+      const raw = readFileSync(path.join(plan, file), 'utf8');
+      await client.query(
+        'INSERT INTO edb_documents (doc,path,bytes,content) VALUES ($1,$2,$3,$4)',
+        [path.basename(file, '.json'), path.join('planning', file), Buffer.byteLength(raw), raw]);
+    }
+    log(`documents: ${files.length} loaded`);
+  };
+}
+
+export function predictionRows(doc) {
+  const rows = doc?.predictions;
+  const labels = new Set(['observed', 'contradicted', 'unobserved', 'dropped', 'unmapped']);
+  if (doc?.schema !== 'edgedb.p8-exit.1' || doc.allChecksPassed !== true ||
+      !doc.catalog || !/^[a-f0-9]{64}$/.test(doc.snapshot) || !/^[a-f0-9]{64}$/.test(doc.generation) ||
+      !Array.isArray(rows) || !rows.length || rows.length !== doc.counts?.totalPredictions ||
+      rows.filter(p => p.runtimeClaimMade).length !== doc.counts.runtimeClaimsMadeCount)
+    throw Error('p8-exit.json failed schema, check status or count validation.');
+  const ids = new Set();
+  return rows.map(p => {
+    const claimed = p.label === 'observed' || p.label === 'contradicted';
+    if (!p.id || !p.kind || ids.has(p.id) || !labels.has(p.label) || p.runtimeClaimMade !== claimed ||
+        !(p.sessionId === null || (typeof p.sessionId === 'string' && p.sessionId)) ||
+        (claimed && (!p.sessionId || p.sessionId !== doc.liveSessionId)))
+      throw Error(`Invalid or duplicate prediction in p8-exit.json: ${p.id}`);
+    ids.add(p.id);
+    return [p.id, p.kind, p.label, p.runtimeClaimMade, p.sessionId, JSON.stringify(p)];
+  });
+}
+
+export function typedJob(plan, { p8Only = false } = {}) {
+  const p8 = readJson(path.join(plan, 'p8-exit.json'));
+  const imports = [['edb_p8_predictions', 'id,kind,label,runtime_claim,session,prediction', predictionRows(p8)]];
+  if (!p8Only) {
+    const mot = readJson(path.join(plan, 'p5-motion-index.json'));
+    const join = readJson(path.join(plan, 'p6-anim-join.json'));
+    if (!Array.isArray(mot.pairs) || !mot.pairs.length || !Array.isArray(join.edges) || !join.edges.length ||
+        ![mot, join].every(doc => doc.snapshot === p8.snapshot && doc.generation === p8.generation && doc.catalog === p8.catalog))
+      throw Error('Missing rows or mismatched P5, P6 and P8 inputs.');
+    const sets = new Map();
+    const pairs = [];
+    const events = [];
+    const edgeCounts = new Map();
+    const edges = join.edges.map(e => {
+      if (!e.sceneKey || !e.animsetKey) throw Error('Invalid p6-anim-join.json edge');
+      edgeCounts.set(e.animsetKey, (edgeCounts.get(e.animsetKey) ?? 0) + 1);
+      return [e.sceneKey, e.scenePath, e.sceneSid, e.sceneOrdinal, e.edgePos, e.edgeLabel,
+        e.callerCount, e.animsetKey, e.animsetName, e.pairCount, e.eventCount];
+    });
+    for (const p of mot.pairs) {
+      if (!p.set || p.pair == null || !Array.isArray(p.timeline?.events))
+        throw Error('Invalid p5-motion-index.json pair');
+      if (!sets.has(p.set)) sets.set(p.set, [p.set, p.setName, 0, 0, edgeCounts.get(p.set) ?? 0]);
+      const set = sets.get(p.set);
+      set[2]++;
+      set[3] += p.timeline.events.length;
+      pairs.push([p.set, p.pair, p.animation, p.timeline.duration, p.timeline.events.length]);
+      for (const ev of p.timeline.events)
+        events.push([p.pair, ev.index, ev.type, ev.name, ev.startFrame, ev.durationFrames, ev.chunk, ev.offset]);
+    }
+    imports.push(
+      ['edb_p5_animsets', 'set_key,set_name,pair_count,event_count,scene_edge_count', sets.values()],
+      ['edb_p5_pairs', 'set_key,pair,animation,duration,event_count', pairs],
+      ['edb_p5_events', 'pair,idx,type,name,start_frame,duration_frames,chunk,offset_text', events],
+      ['edb_anim_join_edges', 'scene_key,scene_path,scene_sid,scene_ordinal,edge_pos,edge_label,caller_count,animset_key,animset_name,pair_count,event_count', edges]);
+  }
+  return async client => {
+    for (const [table, columns, rows] of imports) {
+      await client.query(`DELETE FROM ${table}`);
+      const n = await copyRowsStream(client, table, columns.split(','), rows);
+      log(`${table}: ${n} rows`);
+    }
+  };
+}
+
+function identifier(name) {
+  if (!name || Buffer.byteLength(name) > 63) throw Error(`Unsupported PostgreSQL identifier: ${name}`);
+  return '"' + name.replaceAll('"', '""') + '"';
+}
+
+function structureSchema(file) {
+  const base = path.basename(file, '.sqlite');
+  const schema = 's_' + base.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (schema.length <= 63) return schema;
+  let h = 7;
+  for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return schema.slice(0, 54) + '_' + Math.abs(h).toString(36).padStart(7, '0');
+}
+
+function sampleType(db, table, col) {
+  const stmt = db.prepare(`SELECT ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL LIMIT 100`);
+  stmt.setReadBigInts(true);
   const rows = stmt.all();
-  if (!rows.length) return 'text';
-  const vals = rows.map((r) => r.v);
-  if (vals.every((v) => typeof v === 'bigint'
-      || (typeof v === 'number' && Number.isInteger(v) && Number.isSafeInteger(v)))) return 'bigint';
-  if (vals.every((v) => typeof v === 'number')) return 'double precision';
+  if (rows.length && rows.every(r => typeof r.v === 'bigint')) return 'bigint';
+  if (rows.length && rows.every(r => typeof r.v === 'number')) return 'double precision';
   return 'text';
 }
 
-// Read all rows of a table with int64 values kept exact (BigInt -> text), so node:sqlite
-// never throws 'Value is too large to be represented as a JavaScript number'.
-function* normalizedRows(lite, table, cols) {
-  const stmt = lite.prepare(`SELECT * FROM "${table}"`);
-  if (typeof stmt.setReadBigInts === 'function') stmt.setReadBigInts(true);
-  for (const row of stmt.iterate()) {
-    yield cols.map((c) => {
-      const v = row[c.name];
-      return typeof v === 'bigint' ? v.toString() : (v ?? null);
-    });
-  }
-}
-
-export async function copyRowsStream(client, target, columns, rowIterator, label) {
-  const { from: copyFrom } = await import('pg-copy-streams');
-  const stream = client.query(copyFrom(`COPY ${target} (${columns.join(',')}) FROM STDIN`));
-  const finish = new Promise((resolve, reject) => {
-    stream.on('finish', resolve);
-    stream.on('error', reject);
-  });
-  let buffer = '';
-  let done = 0;
-  // Flush by size (1 MB) as well as by row count: tables with very wide rows would
-  // otherwise build a buffer past V8's max string length ('Invalid string length').
-  for (const vals of rowIterator) {
-    buffer += vals.map(csvField).join('\t') + '\n';
-    done++;
-    if (done % 2000 === 0 || buffer.length >= (1 << 20)) {
-      await new Promise((r) => stream.write(buffer, () => r()));
-      buffer = '';
+async function structureTable(client, schema, db, table, columns) {
+  const target = identifier(schema) + '.' + identifier(table);
+  const stmt = db.prepare(`SELECT ${columns.join(',')} FROM ${identifier(table)}`);
+  stmt.setReadBigInts(true);
+  stmt.setReturnArrays(true);
+  // A mixed column can look numeric in the sample. Retry with text without
+  // discarding the transaction or materializing the entire table in memory.
+  for (const asText of [false, true]) {
+    const defs = columns.map(col => col + ' ' + (asText ? 'text' : sampleType(db, identifier(table), col)));
+    await client.query('SAVEPOINT import_table');
+    try {
+      await client.query(`CREATE TABLE ${target} (${defs.join(',')})`);
+      const n = await copyRowsStream(client, target, columns, stmt.iterate());
+      await client.query('RELEASE SAVEPOINT import_table');
+      return n;
+    } catch (err) {
+      if (asText || !['22P02', '22003'].includes(err.code)) throw err;
+      await client.query('ROLLBACK TO SAVEPOINT import_table');
+      await client.query('RELEASE SAVEPOINT import_table');
+      log(`Retrying ${target} with text columns`);
     }
   }
-  if (buffer) await new Promise((r) => stream.write(buffer, () => r()));
-  stream.end();
-  await finish;
-  if (label) log(label);
-  return done;
 }
 
-export async function importDocuments(client) {
-  await client.query('DELETE FROM edb_documents');
-  const files = readdirSync(PLAN).filter((f) => f.endsWith('.json')).sort();
-  log(`documents: ${files.length} planning JSON files`);
-  let n = 0;
-  for (const f of files) {
-    const full = path.join(PLAN, f);
-    const bytes = statSync(full).size;
-    const raw = readFileSync(full, 'utf8');
-    const doc = f.replace(/\.json$/, '');
-    await client.query(
-      'INSERT INTO edb_documents (doc, path, bytes, content) VALUES ($1,$2,$3,$4)',
-      [doc, path.relative(ROOT, full), bytes, raw],
-    );
-    if (++n % 20 === 0) log(`documents: ${n}/${files.length}`);
-  }
-  log(`documents: ${files.length} loaded`);
-}
-
-export async function importTypedExtras(client) {
-  await client.query('DELETE FROM edb_p5_animsets');
-  await client.query('DELETE FROM edb_p5_pairs');
-  await client.query('DELETE FROM edb_p5_events');
-  await client.query('DELETE FROM edb_anim_join_edges');
-  await client.query('DELETE FROM edb_p8_predictions');
-  const mot = JSON.parse(readFileSync(path.join(PLAN, 'p5-motion-index.json'), 'utf8'));
-  const pairsBySet = new Map();
-  for (const p of mot['pairs']) {
-    if (!pairsBySet.has(p['set'])) pairsBySet.set(p['set'], []);
-    pairsBySet.get(p['set']).push(p);
-  }
-  let evTotal = 0;
-  const pairRows = [];
-  const eventRows = [];
-  const setRows = [];
-  for (const [ss, plist] of pairsBySet) {
-    let sEvents = 0;
-    for (const p of plist) {
-      const evs = (p.timeline && p.timeline.events) || [];
-      sEvents += evs.length;
-      pairRows.push([ss, p.pair, p.animation ?? null, p.timeline?.duration ?? null, evs.length]);
-      for (const ev of evs) {
-        eventRows.push([p.pair, ev.index ?? null, ev.type ?? null, ev.name ?? null,
-          ev.startFrame ?? null, ev.durationFrames ?? null, ev.chunk ?? null,
-          ev.offset != null ? String(ev.offset) : null]);
-      }
+export function structureJob(local, open) {
+  const dir = path.join(local, 'structures');
+  const files = readdirSync(dir).filter(file => {
+    if (!file.endsWith('.sqlite')) return false;
+    // Writers publish by renaming *.stage.sqlite. A stock snapshot belongs in
+    // .local/, and a misplaced catalog must never be treated as a study schema.
+    if (file.endsWith('.stage.sqlite') || /^stock251?-[a-f0-9]{64}\.sqlite$/.test(file)) {
+      log('Skipping non-study file in structures: ' + file);
+      return false;
     }
-    setRows.push([ss, plist[0]?.setName ?? null, plist.length, sEvents,
-      Math.max(...plist.map((p) => p.sceneEdgeCount ?? 0))]);
-  }
-  await copyRowsStream(client, 'edb_p5_animsets',
-    ['"set_key"', '"set_name"', '"pair_count"', '"event_count"', '"scene_edge_count"'], setRows);
-  await copyRowsStream(client, 'edb_p5_pairs',
-    ['"set_key"', '"pair"', '"animation"', '"duration"', '"event_count"'], pairRows);
-  await copyRowsStream(client, 'edb_p5_events',
-    ['"pair"', '"idx"', '"type"', '"name"', '"start_frame"', '"duration_frames"', '"chunk"', '"offset_text"'], eventRows);
-  evTotal = eventRows.length;
-  log(`p5: ${pairsBySet.size} animsets, ${pairRows.length.toLocaleString()} pairs, ${evTotal.toLocaleString()} events`);
-
-  const join = JSON.parse(readFileSync(path.join(PLAN, 'p6-anim-join.json'), 'utf8'));
-  const edgeRows = (join['edges'] ?? []).map((e) => [
-    e.sceneKey, e.scenePath, e.sceneSid, e.sceneOrdinal, e.edgePos, e.edgeLabel,
-    e.callerCount, e.animsetKey, e.animsetName, e.pairCount, e.eventCount,
-  ]);
-  await copyRowsStream(client, 'edb_anim_join_edges',
-    ['"scene_key"', '"scene_path"', '"scene_sid"', '"scene_ordinal"', '"edge_pos"', '"edge_label"',
-     '"caller_count"', '"animset_key"', '"animset_name"', '"pair_count"', '"event_count"'], edgeRows);
-  log(`anim join: ${edgeRows.length.toLocaleString()} edges`);
-
-  const p8 = JSON.parse(readFileSync(path.join(PLAN, 'p8-exit.json'), 'utf8'));
-  const predRows = (p8['predictions'] ?? []).map((pr) => [
-    pr.id, pr.kind ?? null, pr.label ?? null, pr.runtimeClaim === true, pr.session ?? null, JSON.stringify(pr),
-  ]);
-  await copyRowsStream(client, 'edb_p8_predictions',
-    ['"id"', '"kind"', '"label"', '"runtime_claim"', '"session"', '"prediction"'], predRows);
-  log(`p8: ${predRows.length} predictions`);
-}
-
-const DEEP_SUFFIX = {
-  stock25: '03af6e11ad8e8023581e0defee748d0c640be9e7e445bf52fd0679012bb0a22a',
-  stock251: '14ff471600c33ff52a1e7aede655c271960f88be73a7e41c71566fb8856f7cdf',
-};
-
-export async function importDeep(client) {
-  await client.query('DELETE FROM edb_deep_result');
-  await client.query('DELETE FROM edb_deep_links');
-  await client.query('DELETE FROM edb_deep_progress');
-  for (const catalog of ['stock25', 'stock251']) {
-    const deepFile = path.join(LOCAL, 'deep', `${catalog}-${DEEP_SUFFIX[catalog]}.sqlite`);
-    if (!existsSync(deepFile)) { log(`deep: no sqlite for ${catalog}, skipped`); continue; }
-    const lite = new DatabaseSync(deepFile, { readOnly: true });
-    await copyRowsStream(client, 'edb_deep_result',
-      ['catalog', 'sid', 'ordinal', 'k', 'status', 'kind', 'version', 'flags', 'imports', 'embedded', 'reason', 'sha'],
-      (function* () {
-        for (const row of lite.prepare('SELECT sid, ordinal, k, status, kind, version, flags, imports FROM result').iterate())
-          yield [catalog, row.sid, row.ordinal, row.k, row.status, row.kind, row.version, row.flags, row.imports, row.embedded, row.reason, row.sha];
-      })());
-    await copyRowsStream(client, 'edb_deep_links',
-      ['catalog', 'sid', 'ordinal', 'pos', 'dst', 'byte', 'flags', 'class_name', 'path', 'owners'],
-      (function* () {
-        for (const row of lite.prepare('SELECT sid, ordinal, pos, dst, byte, flags, className, path FROM links').iterate())
-          yield [catalog, row.sid, row.ordinal, row.pos, row.dst, row.byte, row.flags, row.className, row.path, row.owners];
-      })());
-    await copyRowsStream(client, 'edb_deep_progress',
-      ['catalog', 'sid', 'next', 'idx'],
-      (function* () {
-        for (const row of lite.prepare('SELECT sid, next, idx FROM progress').iterate())
-          yield [catalog, row.sid, row.next, row.idx];
-      })());
-    lite.close();
-    log(`deep ${catalog} done`);
-  }
-}
-
-export async function importStructures(client) {
-  const dir = path.join(LOCAL, 'structures');
-  const files = readdirSync(dir).filter((f) => f.endsWith('.sqlite')).sort();
-  log(`structures: ${files.length} sqlite files`);
-  for (const f of files) {
-    const base = f.replace(/\.sqlite$/, '');
-    let schema = 's_' + base.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-    if (!IDENT_SAFE.test(schema)) {
-      let h = 7;
-      for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) | 0;
-      schema = 's_import_' + Math.abs(h);
-    }
-    // PostgreSQL identifiers are limited to 63 bytes; a longer schema name would be
-    // silently truncated on CREATE while the manifest kept the full name. Shorten
-    // deterministically (filename hash suffix) so re-imports land on the same name.
-    if (schema.length > 63) {
-      let h = 7;
-      for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) | 0;
-      schema = schema.slice(0, 54) + '_' + Math.abs(h).toString(36).padStart(7, '0');
-    }
-    const already = await client.query(
-      'SELECT COUNT(*) n FROM edb_struct_import WHERE schema_name=$1', [schema]);
-    if (Number(already.rows[0].n) > 0) { log(`structures.${schema}: already imported, skipping`); continue; }
-    const full = path.join(dir, f);
-    const srcBytes = statSync(full).size;
-    const lite = new DatabaseSync(full, { readOnly: true });
-    await client.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-    const tables = lite.prepare(
+    return true;
+  }).sort();
+  log('Structure databases selected: ' + files.length);
+  if (!files.length) throw Error(`No SQLite structures found in ${dir}`);
+  const schemas = new Set();
+  const sources = files.map(file => {
+    const schema = structureSchema(file);
+    if (schemas.has(schema)) throw Error(`Duplicate structure schema ${schema}`);
+    schemas.add(schema);
+    const full = path.join(dir, file);
+    const db = open(full);
+    const tables = db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
-    for (const { name: table } of tables) {
-      const pragma = lite.prepare(`PRAGMA table_info("${table}")`).all();
-      if (!pragma.length) continue;
-      // Import ladder: inferred types + COPY, inferred types + batched, all-text + COPY,
-      // all-text + batched. A mixed-type column (int in the sample, float later) downgrades
-      // to text instead of failing the whole import.
-      const attempts = [
-        { text: false, copy: true },
-        { text: false, copy: false },
-        { text: true, copy: true },
-        { text: true, copy: false },
-      ];
-      let n = 0;
-      let done = false;
-      let lastErr = null;
-      for (const attempt of attempts) {
-        const cols = pragma.map((c) => ({
-          name: c.name,
-          type: attempt.text ? 'text' : sampleType(lite, table, c.name),
-        }));
-        try {
-          await client.query(`DROP TABLE IF EXISTS "${schema}"."${table}" CASCADE`);
-          const colDefs = cols.map((c) => `"${c.name}" ${c.type}`).join(', ');
-          await client.query(`CREATE TABLE "${schema}"."${table}" (${colDefs})`);
-          if (attempt.copy) {
-            n = await copyRowsStream(client, `"${schema}"."${table}"`,
-              cols.map((c) => `"${c.name}"`), normalizedRows(lite, table, cols));
-          } else {
-            const rows = [...normalizedRows(lite, table, cols)];
-            await batchInsert(client,
-              `INSERT INTO "${schema}"."${table}" (${cols.map((c) => `"${c.name}"`).join(',')})`,
-              rows, 500);
-            n = rows.length;
-          }
-          done = true;
-          break;
-        } catch (err) {
-          lastErr = err;
-          log(`structures.${schema}.${table}: attempt text=${attempt.text} copy=${attempt.copy}`
-            + ` failed (${String(err.message).split('\n')[0]}), descending ladder`);
-        }
-      }
-      if (!done) {
-        throw new Error(`structures.${schema}.${table}: all import attempts failed: ${lastErr}`);
-      }
-      await client.query(
-        'INSERT INTO edb_struct_import (schema_name, table_name, src_file, rows, bytes) VALUES ($1,$2,$3,$4,$5)',
-        [schema, table, f, n, srcBytes]);
-      log(`structures.${schema}.${table}: ${n.toLocaleString()} rows`);
+    if (!tables.length) throw Error(`No tables found in ${full}`);
+    for (const table of tables) {
+      table.columns = db.prepare(`PRAGMA table_info(${identifier(table.name)})`).all().map(c => identifier(c.name));
+      if (!table.columns.length) throw Error(`Missing columns in ${file}: ${table.name}`);
     }
-    lite.close();
-  }
-  // Id->name indexes for the API's auto-resolution of raw record ids.
-  await client.query('CREATE INDEX IF NOT EXISTS edb_idx_p4dict_label_k ON s_p4_dictionary.label (k)').catch(() => {});
-  await client.query('CREATE INDEX IF NOT EXISTS edb_idx_seldef_k ON s_selection_equipment.definition (k)').catch(() => {});
-  log('structures import complete');
+    return { db, file, schema, tables, bytes: statSync(full).size };
+  });
+  return async client => {
+    for (const { db, file, schema, tables, bytes } of sources) {
+      const result = await client.query(
+        `SELECT table_name, src_file, bytes,
+                to_regclass(format('%I.%I',schema_name,table_name)) IS NOT NULL AS present
+           FROM edb_struct_import WHERE schema_name=$1`, [schema]);
+      const done = new Set();
+      for (const r of result.rows) {
+        if (!r.present || r.src_file !== file || Number(r.bytes) !== bytes || !tables.some(t => t.name === r.table_name))
+          throw Error(`Inconsistent structure manifest for ${schema}.${r.table_name}. Review the source and target before retrying.`);
+        done.add(r.table_name);
+      }
+      await client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
+      for (const { name, columns } of tables) {
+        if (done.has(name)) continue;
+        const n = await structureTable(client, schema, db, name, columns);
+        await client.query(
+          'INSERT INTO edb_struct_import (schema_name,table_name,src_file,rows,bytes) VALUES ($1,$2,$3,$4,$5)',
+          [schema, name, file, n, bytes]);
+        log(`${schema}.${name}: ${n} rows`);
+      }
+    }
+    for (const [table, index] of [['s_p4_dictionary.label', 'edb_idx_p4dict_label_k'],
+      ['s_selection_equipment.definition', 'edb_idx_seldef_k']]) {
+      if ((await client.query('SELECT to_regclass($1) AS target', [table])).rows[0].target)
+        await client.query(`CREATE INDEX IF NOT EXISTS ${index} ON ${table} (k)`);
+    }
+  };
 }

@@ -32,6 +32,7 @@ class P6KickoffTest(unittest.TestCase):
         self.assertIn('**P5 complete**', text)
         self.assertNotIn('on hold', text)
 
+    @unittest.skipUnless(KICKOFF.is_file(), 'Requires the P6 kickoff study')
     def test_generated_p6_kickoff_invariants(self):
         data = json.loads(KICKOFF.read_bytes())
         self.assertEqual(data['schema'], 1)

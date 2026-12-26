@@ -4,13 +4,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = json.loads((ROOT/'planning/p4-flat-live.json').read_bytes())
+REPORT = ROOT / 'planning' / 'p4-flat-live.json'
 
 
+@unittest.skipUnless(REPORT.is_file(), 'Requires planning/p4-flat-live.json')
 class PublishedLiveStudy(unittest.TestCase):
-    def setUp(self):
-        self.d = REPORT
-        self.m = REPORT['catalogs']['stock251']
+    @classmethod
+    def setUpClass(cls):
+        cls.d = json.loads(REPORT.read_bytes())
+        cls.m = cls.d['catalogs']['stock251']
 
     def test_identity(self):
         self.assertEqual(self.d['version'], 'p4-flat-live-1')

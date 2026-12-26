@@ -1,8 +1,8 @@
 # EDGEdb PostgreSQL + JavaScript API
 
-A PostgreSQL database and read-only HTTP API serving the EDGEdb evidence: both stock
-catalogs (stock25, stock251), the classification layer, decoded scenes/quests and the
-P7 world study.
+The read-only HTTP API can serve a single stock catalog or both builds.
+Classifications, decoded scenes and quests, world data, and study results
+are additional imports.
 
 > The PostgreSQL database, `.local/` catalogs and `planning/` inputs are local data and are
 > not in this repository. See the top-level [README](../README.md).
@@ -15,7 +15,8 @@ P7 world study.
 | File | Role |
 |---|---|
 | `schema.sql` | 22 tables, all prefixed `edb_`, with indexes |
-| `etl.mjs` | SQLite/JSON receipts -> PostgreSQL (idempotent; `--catalog`, `--skip-*` flags) |
+| `etl.mjs`, `etl-extras.mjs` | Check selected SQLite and JSON inputs, then load them into PostgreSQL |
+| `test-etl.mjs`, `test-core.mjs` | Isolated importer tests and a live API check for either stock build |
 | `api.mjs` | read-only HTTP API + static host for the explorer and console on `127.0.0.1:8787`; opt-in local texture preview routes |
 | `test-api.mjs` | smoke test (API data routes + explorer/console HTML routes/assets + `/api/key`, UI generic-table and preview checks) against a running API |
 | `explorer.html`, `app.css`, `site.css`, `explorer-*.js`, `docs*.html`, `docs.css`, `build-docs.py`, `docs-src/` | on-demand EDB Explorer front end (one HTML shell + static assets) and the 7-page documentation set (built from `docs-src/`; see below) |
@@ -23,29 +24,70 @@ P7 world study.
 | `console.html` | legacy query console (served at `/console` and `/ui`) |
 | `UI_HANDOFF.md` | change log and notes for the explorer, graph, docs and API work |
 
-Dependencies: Node 24+ (built-in `node:sqlite`), `pg`, `pg-copy-streams` (`npm install` in this folder).
+Use Node 24+ with built-in `node:sqlite`. Run `npm ci` in this folder for the locked dependencies.
 
-## Running
+## Load one stock catalog
 
-Credentials come from the environment only (no secrets in files):
+First run the Python scan and deepen steps in the [repository guide](../README.md).
+Run the following commands **in `pg/`**. Substitute `stock25` for `stock251` if you have
+only the older build. Omit `--catalog stock251` to load both.
+
+```powershell
+node etl.mjs --core-only --catalog stock251 --check
+```
+
+This checks the selected pointer, published SQLite metadata, table projections and
+row counts without connecting to PostgreSQL. The ETL reads `.local/` and `planning/`
+under the repository root by default. Set `EDGEDB_DATA_ROOT` to their common parent to
+read another local workspace. A scan alone lacks the inspections required by the loader.
+
+Create the database and role once. Use a separate database for an independent rebuild.
+The loader creates tables and indexes and replaces the selected rows. Supply the
+database credentials in the environment.
 
 ```powershell
 $env:EDGEDB_PGHOST='localhost'; $env:EDGEDB_PGPORT='5432'
 $env:EDGEDB_PGUSER='edgedb'; $env:EDGEDB_PGDATABASE='edgedb'
 $env:EDGEDB_PGPASSWORD='<the edgedb role password>'
-node etl.mjs            # full import (~10 min; --skip-catalogs to refresh derived tables only)
-node api.mjs            # serves http://127.0.0.1:8787 (explorer at /, console at /console)
-node test-api.mjs       # smoke test (expect: ALL PASS)
+node etl.mjs --core-only --catalog stock251
+node api.mjs
 ```
 
-After `planning/classifications.json` or other planning JSON files change, refresh the
-affected derived data with the existing ETL commands (no API restart is needed; the explorer
-and API read the tables live):
+Run `node test-core.mjs` in another terminal with the same `EDGEDB_API_PORT` (default
+8787). The test uses keys discovered from every imported catalog. It verifies health,
+catalogs, counts, inspections, providers, edges, key details and search. The API
+defaults to stock251 when available at startup, or stock25 if that is the sole build.
+Search sections that need unloaded structure tables return `unavailable: true` and
+empty rows. Run `node --test test-etl.mjs` for fixture tests without a game or database
+server. The larger `node test-api.mjs` suite assumes the original studies are loaded.
 
-```powershell
-node etl.mjs --skip-catalogs --skip-p6 --skip-p7   # classifications: replaces edb_classifications only
-node etl.mjs --docs                                 # document store: replaces edb_documents with all planning/*.json
-```
+## Load additional data
+
+Every import validates the selected inputs before connecting and runs in a single
+transaction. A failure rolls back the request. Append `--check` to validate local
+inputs alone. The check cannot verify PostgreSQL privileges or type conversions.
+
+| Command in `pg/` | Inputs and scope |
+|---|---|
+| `node etl.mjs` | Both published catalogs, `planning/classifications.json`, `.local/p6/{scenes,quests}.sqlite` and `.local/p7/world.sqlite` |
+| `node etl.mjs --skip-catalogs --skip-p6 --skip-p7` | Refresh the classification file only. `--skip-classifications` omits that layer in other regular imports. |
+| `node etl.mjs --deep --catalog stock251` | Import only the selected inspection ledger. The loader matches the file in `.local/deep/` against the SHA-256 recorded in the active catalog. Omit the catalog flag for both builds. |
+| `node etl.mjs --p8` | Replace just the prediction table from `planning/p8-exit.json`. |
+| `node etl.mjs --typed` | Load `p5-motion-index.json`, `p6-anim-join.json` and `p8-exit.json` from `planning/` together. |
+| `node etl.mjs --docs` | Replace the document store with all top-level `planning/*.json` documents. |
+| `node etl.mjs --structures` | Import the SQLite study tables from `.local/structures/`. Previously recorded tables are skipped individually. Use a new database for changed study contents. |
+
+The extras flags `--deep`, `--docs`, `--typed`, `--p8` and `--structures` can be
+combined. They always run separately from the regular or core import. For example,
+when all local evidence is available, run `node etl.mjs` and then
+`node etl.mjs --docs --typed --deep --structures`. A core refresh preserves
+previously imported studies. Keep related studies and catalog snapshots together.
+
+`--structures` reports and excludes unfinished `*.stage.sqlite` files and stock
+snapshot filenames that belong directly under `.local/`. Other empty or invalid
+study files stop the import. The loader acquires a transaction lock to serialize
+concurrent imports into the same database. Large tables report progress every
+500,000 rows.
 
 Restart `api.mjs` after updating it: an older process does not serve the explorer static
 routes. Open `http://127.0.0.1:8787/` (or `/explore`) for the EDB Explorer, or
@@ -60,7 +102,8 @@ The `.xbm` texture preview is off by default and stays local-only. It needs a ma
 game install (read-only) and the pinned REDbridge 0.24.0 / WolvenKit 10.0.0 runtime:
 
 ```powershell
-$env:EDGEDB_PREVIEW='1'; $env:EDGEDB_GAME_ROOT='E:\2077\Cyberpunk 2077'
+$env:EDGEDB_PREVIEW='1'
+$env:EDGEDB_GAME_ROOT='D:\Games\Cyberpunk 2077'
 # Optional overrides: $env:EDGEDB_PYTHON='python.exe'; $env:EDGEDB_REDBRIDGE='<bridge folder or REDbridge.exe>'
 # Optional timeout:      $env:EDGEDB_PREVIEW_TIMEOUT_MS='90000'
 node api.mjs
@@ -228,8 +271,8 @@ query failure. All queries are parameterized.
 
 ## Provenance
 
-Rows are imported from the pinned local receipts (`catalog` column carries `stock25` /
-`stock251`; the `edb_catalogs` table stores each catalog's snapshot/generation pointers).
-The database is a derived view — regenerate any time with `node etl.mjs`; it makes no
-claims beyond the stored evidence and sets `runtimeClaimsMade = false` semantics by
-carrying no runtime labels at all.
+The `edb_catalogs` table records each imported catalog and snapshot. The generation
+field stays null when the source catalog has no generation. Ordinary catalog rows
+describe stored references. Only the P8 import writes `edb_p8_predictions`, preserving
+each prediction's `runtimeClaimMade` and `sessionId` as `runtime_claim` and `session`.
+Reading that report never launches the game or repeats an observation.

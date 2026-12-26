@@ -6,12 +6,13 @@ import json,sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from tools.re_record_lookup import CAT,BUILD,EXE_SHA,Image,game_root,need
 from edgedb.storage import HOME,current,open_readonly
 from edgedb.structures import Objects
 from edgedb.names import depot_id
 
-GAME=Path(r'E:\2077\Cyberpunk 2077')
+GAME=fresh_root()
 PLAN=ROOT/'planning'
 STORE=HOME/'structures'
 DEST=PLAN/'re-redirects.json'

@@ -27,6 +27,7 @@ class P7SpatialTest(unittest.TestCase):
         out = compose_translation_scale_yaw((10.0, 20.0, 0.0, 2.0, 90.0), (3.0, 0.0, 5.0, 1.5, 30.0))
         self.assertEqual(out, (10.0, 26.0, 10.0, 3.0, 120.0))
 
+    @unittest.skipUnless(SPATIAL.is_file(), 'Requires the P7 spatial study')
     def test_generated_p7_spatial_invariants(self):
         data = json.loads(SPATIAL.read_bytes())
         self.assertEqual(data['schema'], 1)

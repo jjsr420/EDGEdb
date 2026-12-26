@@ -4,6 +4,8 @@ import unittest
 from tools.trace_donor import REPORT,targets
 
 
+@unittest.skipUnless(REPORT.is_file(),
+                     'Requires planning/trace-donor.json')
 class StockDonorEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

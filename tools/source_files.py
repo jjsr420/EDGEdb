@@ -9,8 +9,10 @@ sys.path.insert(0,str(ROOT))
 from tools.index_packages import ROOTS,DEST,HOME,current,open_readonly
 from tools.index_packages import stamp as stamp
 from edgedb import stock as policy
+from edgedb.paths import DEFAULT_FRESH_ROOT
 
-SOURCES={**ROOTS,'comparisonA':Path(r'E:\2077\Cyberpunk 2077'),'comparisonB':Path(r'E:\2077Springfield')}
+# Historical comparison receipts refer to these exact locations.
+SOURCES={**ROOTS,'comparisonA':DEFAULT_FRESH_ROOT,'comparisonB':Path(r'E:\2077Springfield')}
 DB=DEST/'source-files.sqlite'
 CACHES=('final.redscripts','tweakdb.bin','tweakdb_ep1.bin')
 REPORT=ROOT/'planning/source-files.json'

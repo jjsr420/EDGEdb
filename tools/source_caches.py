@@ -7,10 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from edgedb.paths import fresh_root
 from tools.repair_scripts import ROOTS, RECORDS, Bundle, check, open_readonly, pins
 
 REPORT = ROOT/'planning/source-caches.json'
-INSTALL = Path('E:/2077/Cyberpunk 2077')
+INSTALL = fresh_root()
 GAME, EP1, SDK = '1423049311', '1256837418', '1597316373'
 FILES = {'script':'final.redscripts', 'base':'tweakdb.bin', 'ep1':'tweakdb_ep1.bin'}
 def fingerprint(data):

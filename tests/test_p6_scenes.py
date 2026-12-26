@@ -15,6 +15,7 @@ class P6ScenesTest(unittest.TestCase):
         self.assertEqual(parse_array_len(None), 0)
         self.assertEqual(parse_array_len('bad'), 0)
 
+    @unittest.skipUnless(SCENES.is_file(), 'Requires the P6 scene study')
     def test_generated_p6_scenes_invariants(self):
         data = json.loads(SCENES.read_bytes())
         self.assertEqual(data['schema'], 1)

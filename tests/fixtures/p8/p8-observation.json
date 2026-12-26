@@ -1,0 +1,117 @@
+{
+  "schema": "edgedb.observation-report.1",
+  "sessionId": "p8-live-7f332395ec94",
+  "experimentId": "p8-boundary-squad-fence-base-01",
+  "predictionId": "p8-tdb-squad-fence-base",
+  "build": "3.0.5832351",
+  "release": "2.51",
+  "catalog": "stock251",
+  "snapshot": "207aaafddfd63b7f9cbc1e0ee4b8e5df0ad271d5dd5418093284173c99611dff",
+  "generation": "499bcbf9209296e614c73ed189558dfe158439a2191ab457f0416eae1421af77",
+  "exeSha256Observed": "d9e567071cf23b4d7ba2cc6c2e9c2333da43292aba3a5a5405c4752b90d299b2",
+  "liveTweakDbCounts": {
+    "recordsById": 213731,
+    "flats": 3436440
+  },
+  "savesUnchanged": true,
+  "processTerminated": true,
+  "outcome": "observed",
+  "outcomeReason": "Both positives resolved (3.0, 1.0); RTDB.SquadFenceBase flat=0.0 and getter absent",
+  "runtimeClaimsMade": true,
+  "scopeNote": "The historical probe read the record map and six flat values from live memory. It mirrored the lookup without invoking the C++ getter. Disk values served as controls.",
+  "instrumentation": {
+    "version": "1.0.0",
+    "sha256": "c3afc01d25df0317280a65b8af828b124969aec469cda8783b041086c1065bce"
+  },
+  "unrecordedPluginsCount": 0,
+  "supersedes": {
+    "sessionId": "p8-live-bfc67ee6831d",
+    "reason": "The earlier session used disk values for its floats. This session read them from live memory.",
+    "priorAttempts": [
+      {
+        "sessionId": "p8-live-b9890cb41a58",
+        "outcome": "unobserved",
+        "reason": "Mid-init transient read at recordsByID.count=96165 before TweakDB stabilized at 213731."
+      },
+      {
+        "sessionId": "p8-live-bfc67ee6831d",
+        "outcome": "observed",
+        "reason": "Live recordsByID verified at stable 213731, but float values were quoted from pinned tweakdb.bin rather than dereferenced from live RAM."
+      }
+    ]
+  },
+  "observations": [
+    {
+      "record": "Squads.OffensiveFence",
+      "liveRecord": {
+        "found": true
+      },
+      "liveFlats": {
+        "paddingInnerFence": {
+          "liveFloatValue": 3.0,
+          "rawHex": "00004040"
+        },
+        "paddingOuterFence": {
+          "liveFloatValue": 3.0,
+          "rawHex": "00004040"
+        }
+      },
+      "diskFlat": {
+        "paddingInnerFence": {
+          "floatValue": 3.0
+        },
+        "paddingOuterFence": {
+          "floatValue": 3.0
+        }
+      }
+    },
+    {
+      "record": "Squads.DefensiveFence",
+      "liveRecord": {
+        "found": true
+      },
+      "liveFlats": {
+        "paddingInnerFence": {
+          "liveFloatValue": 1.0,
+          "rawHex": "0000803f"
+        },
+        "paddingOuterFence": {
+          "liveFloatValue": 1.0,
+          "rawHex": "0000803f"
+        }
+      },
+      "diskFlat": {
+        "paddingInnerFence": {
+          "floatValue": 1.0
+        },
+        "paddingOuterFence": {
+          "floatValue": 1.0
+        }
+      }
+    },
+    {
+      "record": "RTDB.SquadFenceBase",
+      "liveRecord": {
+        "found": false
+      },
+      "liveFlats": {
+        "paddingInnerFence": {
+          "liveFloatValue": 0.0,
+          "rawHex": "00000000"
+        },
+        "paddingOuterFence": {
+          "liveFloatValue": 0.0,
+          "rawHex": "00000000"
+        }
+      },
+      "diskFlat": {
+        "paddingInnerFence": {
+          "floatValue": 0.0
+        },
+        "paddingOuterFence": {
+          "floatValue": 0.0
+        }
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ DOC = ROOT / 'docs' / 'P8_BOUNDARY.md'
 PREDICTIONS = ROOT / 'planning' / 'p8-predictions.json'
 
 
+@unittest.skipUnless(BOUNDARY.is_file() and PREDICTIONS.is_file(), 'Requires the complete private P8 boundary')
 class BoundaryTest(unittest.TestCase):
     def setUp(self):
         self.boundary = json.loads(BOUNDARY.read_text(encoding='utf-8'))
@@ -79,6 +80,7 @@ class BoundaryTest(unittest.TestCase):
         self.assertIn('registered stock archives', isolation)
         self.assertIn('network traffic', ' '.join(self.boundary['notCollected']).lower())
 
+    @unittest.skipUnless(DOC.is_file(), 'Requires the complete private P8 boundary document')
     def test_document_points_at_the_machine_readable_twin(self):
         doc = DOC.read_text(encoding='utf-8')
         self.assertIn('planning/p8-boundary.json', doc)

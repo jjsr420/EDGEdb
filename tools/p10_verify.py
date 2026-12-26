@@ -72,7 +72,7 @@ def rehearse_failed_migration():
                 bad_tmp.unlink()
 
         active = json.loads(ptr.read_text(encoding='utf-8'))
-        reader = sqlite3.connect(f"file:{root / active['file']}?mode=ro", uri=True)
+        reader = sqlite3.connect((root / active['file']).resolve().as_uri() + '?mode=ro', uri=True)
         try:
             ver = reader.execute("SELECT v FROM meta WHERE k='version'").fetchone()[0]
         finally:
@@ -375,6 +375,8 @@ def main():
         if not doc['allChecksPassed']:
             raise SystemExit(f"P10 checks failed: {doc['passedChecks']}/{doc['totalChecks']}")
     else:
+        EXIT_JSON.parent.mkdir(parents=True, exist_ok=True)
+        EXIT_MD.parent.mkdir(parents=True, exist_ok=True)
         EXIT_JSON.write_bytes(json_b)
         EXIT_MD.write_bytes(md_b)
 

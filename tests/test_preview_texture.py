@@ -347,7 +347,7 @@ class PreviewTests(unittest.TestCase):
         exe.write_bytes(b"exe")
         self.assertEqual(REAL_RESOLVE_BRIDGE(str(exe)), (decoder_dir, exe))
         self.assertEqual(REAL_RESOLVE_BRIDGE(str(decoder_dir)), (decoder_dir, exe))
-        with patch.dict(os.environ, {"APPDATA": str(self.tmp / "appdata")}, clear=False):
+        with patch.dict(os.environ, {"APPDATA": str(self.tmp / "appdata"), "EDGEDB_REDBRIDGE": ""}, clear=False):
             base, default_exe = REAL_RESOLVE_BRIDGE(None)
             self.assertEqual(base, self.tmp / "appdata" / preview.DEFAULT_REDBRIDGE_DIR)
             self.assertEqual(default_exe, base / "REDbridge.exe")

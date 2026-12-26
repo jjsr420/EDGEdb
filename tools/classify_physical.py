@@ -8,13 +8,14 @@ import json,sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from tools.fresh_records import read_cache,records,FILES,BUILD,CAT,_inventory
 from tools.resolve_world import raw_rows,cooked
 from edgedb.storage import HOME,current,open_readonly
 from edgedb.names import depot_id
 from edgedb.sector_nodes import _vlq
 
-GAME=Path(r'E:\2077\Cyberpunk 2077')
+GAME=fresh_root()
 PLAN=ROOT/'planning'
 PUB=HOME/'structures'
 DEST=PLAN/'classify-physical.json'

@@ -9,6 +9,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from edgedb.paths import fresh_root
 from edgedb.gameplay import gameplay,identifier
 from edgedb.stock import game_root,version
 from edgedb.storage import HOME,current
@@ -212,7 +213,7 @@ def analyze(root):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('root',type=Path,nargs='?',default=Path(r'E:\2077\Cyberpunk 2077'))
+    p.add_argument('root',type=Path,nargs='?',default=fresh_root())
     p.add_argument('--check',action='store_true')
     args=p.parse_args()
     result=analyze(args.root)

@@ -232,6 +232,7 @@ def rendered_numbers(text, builds):
     return [int(token.replace(',', '')) for token in re.findall(r'\b\d[\d,]*\b', cleaned)]
 
 
+@unittest.skipUnless(GUIDE.is_file(), 'Requires planning/plain-guide.json')
 class PlainGuideAuditTest(unittest.TestCase):
     def setUp(self):
         for path in (GUIDE, MARKDOWN, HTML):
@@ -241,6 +242,10 @@ class PlainGuideAuditTest(unittest.TestCase):
         self.markdown = MARKDOWN.read_text(encoding='utf8')
         self.html_raw = HTML.read_text(encoding='utf8')
         self.html_text = html_reader_text(self.html_raw)
+
+    def load_catalogs(self):
+        if not all((HOME / name).is_file() for name in ('stock25.json', 'stock251.json')):
+            self.skipTest('Requires both stock catalogs')
         self.now = catalogue('stock251')
         self.before = catalogue('stock25')
 
@@ -261,7 +266,9 @@ class PlainGuideAuditTest(unittest.TestCase):
         self.assertEqual(HTML.relative_to(ROOT).as_posix(), 'artifacts/PlainGuide.html')
         self.assertIsInstance(self.guide, dict)
 
+    @unittest.skipUnless(DIFF.is_file() and KINDS.is_file(), 'Requires the version diff and kind survey')
     def test_headline_numbers_equal_pinned_catalogue(self):
+        self.load_catalogs()
         # Independent read of the pinned catalogue first.
         for key, pinned in PINNED.items():
             self.assertEqual(self.now[key], pinned, f'Catalogue {key} does not equal the pinned value')
@@ -314,7 +321,9 @@ class PlainGuideAuditTest(unittest.TestCase):
                             ('artifacts/PlainGuide.html', self.html_text)):
             self.assert_numbers_derived(label, text, allowed, builds)
 
+    @unittest.skipUnless(KINDS.is_file() and (HOME / 'stock251.json').is_file(), 'Requires stock251 and the kind survey')
     def test_group_counts_sum_to_named_total(self):
+        self.now = catalogue('stock251')
         self.assertEqual(self.now['named'], 553496)
         self.assertEqual(self.now['named'], PINNED['named'])
         kinds, _mapped = source_kind_rows()
@@ -347,6 +356,7 @@ class PlainGuideAuditTest(unittest.TestCase):
             self.assertEqual(sum(row[2] for row in rows), self.now['named'],
                              f'{label} group rows must sum to named total')
 
+    @unittest.skipUnless(KINDS.is_file(), 'Requires the kind survey')
     def test_largest_types_match_kind_sources_and_rendered_tables(self):
         kinds, mapped = source_kind_rows()
         self.assertEqual(len(kinds['extensions']), 133)
@@ -417,7 +427,9 @@ class PlainGuideAuditTest(unittest.TestCase):
             '<style>.resource{color:red}</style><p>Plain words only.</p>'
         )), [])
 
+    @unittest.skipUnless(DIFF.is_file() and KINDS.is_file(), 'Requires the version diff and kind survey')
     def test_rendered_number_guard_fails_on_in_memory_injection(self):
+        self.load_catalogs()
         # A wrong prose number must fail even when the headline strip is left right.
         diff = json.loads(DIFF.read_text(encoding='utf8'))['identityDiff']
         versions = {

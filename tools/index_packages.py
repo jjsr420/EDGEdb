@@ -18,13 +18,13 @@ sys.path.insert(0, str(ROOT))
 from edgedb.deep import verify_source
 from edgedb.headers import MAX_BLOCK, first_block
 from edgedb.names import decode_kark
+from edgedb.paths import stock_roots
 from edgedb.packages import VERSION, _unpack, package_slots, read_package
 from edgedb.query import Reader
 from edgedb.stock import check_space, stamp
 from edgedb.storage import HOME, current, exclusive, fingerprint, open_readonly
 
-ROOTS = {'stock25': Path(r'E:\Project_Re2077\Cyberpunk 2077'),
-         'stock251': Path(r'E:\2077NewOrleans')}
+ROOTS = stock_roots()
 DEST = HOME/'structures'
 REPORT = ROOT/'planning'/'packages.json'
 QUERY = """

@@ -17,10 +17,11 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from edgedb.storage import HOME,current,open_readonly,exclusive
 from tools.index_packages import ROOTS
+from edgedb.paths import DEFAULT_FRESH_ROOT
 
 REPORT=ROOT/'planning/source-gog.json'
 GALAXY=Path(r'C:\ProgramData\GOG.com\Galaxy\storage\galaxy-2.0.db')
-PEER=Path('E:/2077/Cyberpunk 2077')
+PEER=DEFAULT_FRESH_ROOT
 COPY=Path('E:/2077Springfield')
 MAIN='1423049311'
 EXPANSION='1256837418'

@@ -4,13 +4,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BOUNDARIES = json.loads((ROOT/'planning/p4-r1-boundaries.json').read_bytes())
-TRIAGE = json.loads((ROOT/'planning/p4-resource-triage.json').read_bytes())
+BOUNDARIES = ROOT / 'planning' / 'p4-r1-boundaries.json'
+TRIAGE = ROOT / 'planning' / 'p4-resource-triage.json'
 
 
+@unittest.skipUnless(BOUNDARIES.is_file(), 'Requires the saved R1 boundaries')
 class DraftedBoundaries(unittest.TestCase):
-    def setUp(self):
-        self.d = BOUNDARIES
+    @classmethod
+    def setUpClass(cls):
+        cls.d = json.loads(BOUNDARIES.read_bytes())
 
     def test_approved_and_no_live_run(self):
         self.assertEqual(self.d['schema'], 'edgedb.boundary.1')
@@ -22,20 +24,24 @@ class DraftedBoundaries(unittest.TestCase):
         self.assertEqual(self.d['authorization']['approvedOn'], '2026-12-23')
         self.assertEqual(self.d['runbook'], 'docs/P4_R1_RUNBOOK.md')
 
+    @unittest.skipUnless(TRIAGE.is_file(), 'Requires P4 resource triage')
     def test_shared_pins_match_p8(self):
+        report = json.loads(TRIAGE.read_bytes())
         pins = self.d['shared']['pins']
         self.assertEqual(pins['build'], '3.0.5832351')
         self.assertEqual(pins['catalog'], 'stock251')
-        self.assertEqual(pins['snapshot'], TRIAGE['snapshot'])
-        self.assertEqual(pins['generation'], TRIAGE['generation'])
+        self.assertEqual(pins['snapshot'], report['snapshot'])
+        self.assertEqual(pins['generation'], report['generation'])
         self.assertEqual(pins['executableSha256'],
                          'd9e567071cf23b4d7ba2cc6c2e9c2333da43292aba3a5a5405c4752b90d299b2')
 
+    @unittest.skipUnless(TRIAGE.is_file(), 'Requires P4 resource triage')
     def test_four_experiments_match_triage(self):
+        report = json.loads(TRIAGE.read_bytes())
         experiments = self.d['experiments']
         self.assertEqual(len(experiments), 4)
         reaches = {e['experimentId']: e['reaches'] for e in experiments}
-        triage = {e['question']: e['wouldAffect'] for e in TRIAGE['experiments']}
+        triage = {e['question']: e['wouldAffect'] for e in report['experiments']}
         # Experiment 2 was answered observed; the triage now carries only the three
         # remaining questions. Experiment 1's reach reflects its post-observation residual.
         self.assertEqual(reaches['p4-r1-lipsync-map-selector'], triage['Does the lip-sync map selector resolve a versions-folder scene to the same-stem current scene row?'])

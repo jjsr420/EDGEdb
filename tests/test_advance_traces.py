@@ -65,19 +65,26 @@ class AdvanceTracesTest(unittest.TestCase):
         ]})
         self.assertEqual(len(cols), 1)
 
-    def test_generated_planning_invariants(self):
+    @unittest.skipUnless((PLAN / 'trace-mesh-proxies.json').is_file(), 'Requires the mesh proxy study')
+    def test_generated_mesh_proxy_invariants(self):
         mp = json.loads((PLAN / 'trace-mesh-proxies.json').read_bytes())
         self.assertEqual(mp['counts']['total'], len(mp['byID']))
         self.assertEqual(mp['counts']['proxyTotal'], 418)
 
+    @unittest.skipUnless((PLAN / 'trace-cache-refs.json').is_file(), 'Requires the cache reference study')
+    def test_generated_cache_ref_invariants(self):
         cr = json.loads((PLAN / 'trace-cache-refs.json').read_bytes())
         self.assertEqual(cr['counts']['owned'] + cr['counts']['unownedFlat'], cr['counts']['total'])
         self.assertEqual(cr['counts']['unownedFlat'], 48)
 
+    @unittest.skipUnless((PLAN / 'trace-parent-materials.json').is_file(), 'Requires the parent material study')
+    def test_generated_parent_material_invariants(self):
         pm = json.loads((PLAN / 'trace-parent-materials.json').read_bytes())
         self.assertEqual(pm['counts']['assignedMeshSlot'] + pm['counts']['unselectedOnly'], pm['counts']['total'])
         self.assertEqual(pm['counts']['assignedMeshSlot'], 100)
 
+    @unittest.skipUnless((PLAN / 'trace-anims-selection.json').is_file(), 'Requires the animation selection study')
+    def test_generated_animation_invariants(self):
         ans = json.loads((PLAN / 'trace-anims-selection.json').read_bytes())
         self.assertEqual(ans['counts']['total'], 17520)
         self.assertEqual(ans['counts']['open'], 13379)

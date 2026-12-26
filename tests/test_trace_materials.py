@@ -36,6 +36,7 @@ class MaterialTraces(unittest.TestCase):
         self.assertEqual(route_state('multiple providers',1,{1},{1}),'ambiguous')
         with self.assertRaises(ValueError):route_state('exact',7,{1},{1})
 
+    @unittest.skipUnless(REPORT.is_file(), 'Requires planning/trace-materials.json')
     def test_both_catalogs(self):
         report=json.loads(REPORT.read_bytes())
         self.assertEqual(set(report['catalogs']),{'stock25','stock251'})

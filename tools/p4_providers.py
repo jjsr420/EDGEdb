@@ -11,11 +11,12 @@ sys.path.insert(0,str(ROOT))
 from edgedb.storage import HOME,open_readonly,current,exclusive
 from edgedb.smart import pack,unpack
 from edgedb.names import iter_names,depot_id
+from edgedb.paths import bridge_paths
 from edgedb.query import Reader
 from tools.index_packages import ROOTS,DEST
 from tools.impact_components import require
 from tools.p4_pilot import objects,path
-from tools.selection_equipment import compact
+from tools.selection_equipment import BRIDGE,compact
 from tools.check_sector_gaps import find_embedded
 from tools.p4_gaps import shapes
 from edgedb.p4_providers import VERSION,DB,search,inspect,physical
@@ -24,8 +25,7 @@ REPORT=ROOT/'planning/p4-providers.json'
 SCAN=DEST/'p4-provider-optimized.zlib'
 FILES={'game':'planning/p4-gaps.json','world':'artifacts/world-resolution.json',
        'material':'planning/p4-materials.json','pilot':'planning/p4-pilot.json'}
-DICTIONARY=(Path(os.environ.get('APPDATA',''))/'EDGEkit/User/globalStorage/edgemodders.redcode-cyberpunk'
-            /'bridge/0.24.0/WolvenKit.Common.dll')
+DICTIONARY=(bridge_paths()[0] if os.environ.get('APPDATA') else BRIDGE)/'WolvenKit.Common.dll'
 
 
 def depot(text):

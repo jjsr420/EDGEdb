@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from edgedb.deep import verify_source, read_part
+from edgedb.paths import bridge_paths
 from edgedb.query import read_info
 from edgedb.stock import manifest, check_space, verify_game, game_root
 from edgedb.storage import HOME, ROOT, current, exclusive, fingerprint, open_readonly
@@ -133,6 +134,7 @@ def publish(folder, roots, snapshots):
     destination=folder/'index.sqlite'
     staging.replace(destination)
     def write(path, value):
+        path.parent.mkdir(parents=True, exist_ok=True)
         tmp=path.with_suffix('.tmp')
         tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         tmp.replace(path)
@@ -162,13 +164,14 @@ def main():
         elif args.action=='scan':
             import os
             import subprocess
+            runtime, _ = bridge_paths()
             # Build from the source that selected this generation, even on resume.
             subprocess.run(['dotnet','build',str(ROOT/'tools/structure'),'-c','Release',
                             '--artifacts-path',str(base/'build')],check=True,
                            env=dict(os.environ,DOTNET_CLI_HOME=str(base/'.dotnet'),
                                     DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1'))
             subprocess.run(['dotnet',str(base/'build/bin/Structure/release/Structure.dll'),
-                            str(folder),str(args.jobs)],check=True)
+                            str(folder),str(args.jobs),str(runtime/'kraken.dll')],check=True)
         else:
             publish(folder,roots,snapshots)
 

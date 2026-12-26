@@ -9,6 +9,7 @@ DOC = ROOT / 'docs' / 'P51_ANIMSET_CENSUS.md'
 
 
 class P51AnimsetCensusTest(unittest.TestCase):
+    @unittest.skipUnless(CENSUS.is_file(), 'Requires the P5.1 census')
     def test_generated_census_invariants(self):
         self.assertTrue(CENSUS.exists())
         self.assertTrue(DOC.exists())
@@ -76,6 +77,8 @@ class P51AnimsetCensusTest(unittest.TestCase):
         self.assertIn('17,315', doc_text)
         self.assertIn('17,320', doc_text)
 
+    @unittest.skipUnless(CENSUS.is_file() and (CENSUS.parent / 'p51-closure.json').is_file(),
+                         'Requires the P5.1 census and closure')
     def test_generated_closure_matches_all_scene_census(self):
         census = json.loads(CENSUS.read_bytes())
         closure_path = ROOT / 'planning' / 'p51-closure.json'

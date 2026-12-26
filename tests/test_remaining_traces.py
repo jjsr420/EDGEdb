@@ -57,6 +57,7 @@ class RemainingTracesTest(unittest.TestCase):
         self.assertIn('1 import slot across 1 host owner', legacy)
         self.assertIn('No quest/world reachability group is linked.', legacy)
 
+    @unittest.skipUnless((PLAN / 'trace-remaining.json').is_file(), 'Requires planning/trace-remaining.json')
     def test_generated_remaining_invariants(self):
         doc = json.loads((PLAN / 'trace-remaining.json').read_bytes())
         c = doc['counts']

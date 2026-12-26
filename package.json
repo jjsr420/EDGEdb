@@ -2,11 +2,14 @@
   "name": "edgedb",
   "version": "0.1.0",
   "private": true,
-  "description": "Optional Node check for the EDGEdb explorer. Python carries the product; this check only verifies the pages it publishes.",
+  "description": "Optional Node checks for the EDGEdb explorer and roadmap. Python carries the product; these checks only verify the pages it publishes.",
   "scripts": {
+    "build:roadmap": "node tools/build-roadmap.cjs",
+    "check:roadmap": "node tools/build-roadmap.cjs --check",
     "check:explorer": "node tools/check-explorer.cjs"
   },
   "devDependencies": {
+    "marked": "^18.0.11",
     "playwright": "^1.49.0"
   }
 }

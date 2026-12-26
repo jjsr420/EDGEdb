@@ -122,6 +122,10 @@ class P5MotionTest(unittest.TestCase):
         bad = [{'timeline': {'frameRate': 30, 'duration': '1', 'events': []}, 'setName': 'x'}]
         self.assertTrue(index_timing_evidence(bad)['frameRateDecoded'])
 
+    @unittest.skipUnless((motion_tool.HOME / 'structures/current.json').is_file() and
+                         all((PLAN / (name + '.json')).is_file() for name in
+                             (*motion_tool.SOURCES, 'p5-motion-index', 'p5-kickoff')),
+                         'Requires the published P5 source studies and structure generation')
     def test_build_without_private_detail_uses_tracked_index(self):
         stored_index = json.loads((PLAN / 'p5-motion-index.json').read_bytes())
         with mock.patch.object(motion_tool, 'DETAIL', PLAN / '__missing_detail__.json'):
@@ -131,6 +135,8 @@ class P5MotionTest(unittest.TestCase):
         self.assertEqual((json.dumps(doc, ensure_ascii=False, indent=2) + '\n').encode('utf-8'),
                          (PLAN / 'p5-kickoff.json').read_bytes())
 
+    @unittest.skipUnless(all((PLAN / name).is_file() for name in ('p5-kickoff.json', 'p5-motion-index.json')),
+                         'Requires the p5-kickoff, p5-motion-index studies')
     def test_generated_p5_kickoff_and_index_invariants(self):
         doc = json.loads((PLAN / 'p5-kickoff.json').read_bytes())
         index = json.loads((PLAN / 'p5-motion-index.json').read_bytes())

@@ -53,7 +53,8 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
         label_counts[lbl] = n
 
     obs_by_rec = {o['record']: o for o in observation_doc.get('observations', [])}
-    live_floats_ok = True
+    live_floats_ok = (len(observation_doc.get('observations', [])) == len(EXPECTED_CONTROLS)
+                      and set(obs_by_rec) == set(EXPECTED_CONTROLS))
     live_float_details = {}
     for rec, (exp_found, exp_in, exp_out) in EXPECTED_CONTROLS.items():
         entry = obs_by_rec.get(rec)
@@ -61,10 +62,10 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
             live_floats_ok = False
             live_float_details[rec] = 'missing-record-entry'
             continue
-        rec_found = bool(entry['liveRecord'].get('found'))
-        in_val = entry['liveFlats']['paddingInnerFence'].get('liveFloatValue')
-        out_val = entry['liveFlats']['paddingOuterFence'].get('liveFloatValue')
-        ok = (rec_found == exp_found and in_val == exp_in and out_val == exp_out)
+        rec_found = entry['liveRecord'].get('found')
+        in_val = entry['liveFlats'].get('paddingInnerFence', {}).get('liveFloatValue')
+        out_val = entry['liveFlats'].get('paddingOuterFence', {}).get('liveFloatValue')
+        ok = (rec_found is exp_found and in_val == exp_in and out_val == exp_out)
         if not ok:
             live_floats_ok = False
         live_float_details[rec] = {
@@ -79,25 +80,38 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
 
     pins = boundary_doc['pins']
     pins_match = (
-        observation_doc.get('build') == pins['build']
+        all(predictions_doc.get(key) == pins[key] for key in ('build', 'catalog', 'snapshot', 'generation'))
+        and preflight_doc.get('experimentId') == observation_doc.get('experimentId') == boundary_doc['experimentId']
+        and observation_doc.get('predictionId') == boundary_doc['predictionId']
+        and observation_doc.get('build') == pins['build']
         and observation_doc.get('release') == pins['release']
         and observation_doc.get('catalog') == pins['catalog']
         and observation_doc.get('snapshot') == pins['snapshot']
         and observation_doc.get('generation') == pins['generation']
         and observation_doc.get('exeSha256Observed') == pins['exeSha256']
+        and preflight_doc.get('exeSha256Observed') == pins['exeSha256']
+        and preflight_doc.get('preflightPassed') is True
+        and preflight_doc.get('boundaryApproved') is True
         and preflight_doc.get('exeMatchesPin') is True
     )
+    # The public historical fixture retains counts only. Missing evidence must
+    # not imply that the installation was clean.
+    plugins = observation_doc.get('unrecordedPluginsBefore')
+    plugin_count = len(plugins) if isinstance(plugins, list) else observation_doc.get('unrecordedPluginsCount')
     isolation_ok = (
         observation_doc.get('savesUnchanged') is True
         and observation_doc.get('processTerminated') is True
-        and len(observation_doc.get('unrecordedPluginsBefore', [])) == 0
+        and plugin_count == 0
     )
     exhaustive_ok = (
-        sum(label_counts.values()) == len(predictions_doc['predictions'])
+        sum(label_counts.values()) == len(rows) == predictions_doc['counts']['total']
+        and len({r['id'] for r in rows}) == len(rows)
         and all(r['label'] in VALID_LABELS for r in rows)
     )
     scoped_claims_ok = (
-        sum(1 for r in rows if r['runtimeClaimMade']) == label_counts['observed'] + label_counts['contradicted']
+        observation_doc['predictionId'] == 'p8-tdb-squad-fence-base'
+        and sum(r['id'] == observation_doc['predictionId'] for r in rows) == 1
+        and all(r['runtimeClaimMade'] == (r['label'] in ('observed', 'contradicted')) for r in rows)
     )
 
     claim_basis = {
@@ -139,13 +153,13 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
                 'liveTweakDbCounts': observation_doc.get('liveTweakDbCounts'),
                 'records': {
                     rec: {
-                        'recordFound': bool(obs_by_rec[rec]['liveRecord'].get('found')),
-                        'liveInnerFloat': obs_by_rec[rec]['liveFlats']['paddingInnerFence'].get('liveFloatValue'),
-                        'liveInnerRawHex': obs_by_rec[rec]['liveFlats']['paddingInnerFence'].get('rawHex'),
-                        'liveInnerValueAddr': obs_by_rec[rec]['liveFlats']['paddingInnerFence'].get('valueAddr'),
-                        'liveOuterFloat': obs_by_rec[rec]['liveFlats']['paddingOuterFence'].get('liveFloatValue'),
-                        'liveOuterRawHex': obs_by_rec[rec]['liveFlats']['paddingOuterFence'].get('rawHex'),
-                        'liveOuterValueAddr': obs_by_rec[rec]['liveFlats']['paddingOuterFence'].get('valueAddr'),
+                        'recordFound': obs_by_rec[rec]['liveRecord'].get('found'),
+                        'liveInnerFloat': live_float_details[rec]['liveInnerFloat'],
+                        'liveInnerRawHex': obs_by_rec[rec]['liveFlats'].get('paddingInnerFence', {}).get('rawHex'),
+                        'liveInnerValueAddr': obs_by_rec[rec]['liveFlats'].get('paddingInnerFence', {}).get('valueAddr'),
+                        'liveOuterFloat': live_float_details[rec]['liveOuterFloat'],
+                        'liveOuterRawHex': obs_by_rec[rec]['liveFlats'].get('paddingOuterFence', {}).get('rawHex'),
+                        'liveOuterValueAddr': obs_by_rec[rec]['liveFlats'].get('paddingOuterFence', {}).get('valueAddr'),
                     }
                     for rec in EXPECTED_CONTROLS
                     if rec in obs_by_rec
@@ -158,7 +172,7 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
             'passed': isolation_ok,
             'detail': '0 unrecorded plugins, save directory metadata unchanged, game process terminated cleanly.',
             'witness': {
-                'unrecordedPluginsCount': len(observation_doc.get('unrecordedPluginsBefore', [])),
+                'unrecordedPluginsCount': plugin_count,
                 'savesBefore': observation_doc.get('savesBefore'),
                 'savesAfter': observation_doc.get('savesAfter'),
                 'savesUnchanged': observation_doc.get('savesUnchanged'),
@@ -195,6 +209,9 @@ def build_p8_exit(predictions_doc, boundary_doc, preflight_doc, observation_doc)
             },
         },
     ]
+    for check in checks:
+        if not check['passed']:
+            check['detail'] = 'The saved evidence did not pass this check. See its witness.'
     passed_checks = sum(1 for c in checks if c['passed'])
     all_passed = passed_checks == len(checks)
 

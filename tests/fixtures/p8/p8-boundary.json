@@ -1,0 +1,18 @@
+{
+  "schema": "edgedb.p8-boundary.1",
+  "experimentId": "p8-boundary-squad-fence-base-01",
+  "predictionId": "p8-tdb-squad-fence-base",
+  "pins": {
+    "build": "3.0.5832351",
+    "release": "2.51",
+    "catalog": "stock251",
+    "snapshot": "207aaafddfd63b7f9cbc1e0ee4b8e5df0ad271d5dd5418093284173c99611dff",
+    "generation": "499bcbf9209296e614c73ed189558dfe158439a2191ab457f0416eae1421af77",
+    "exeSha256": "d9e567071cf23b4d7ba2cc6c2e9c2333da43292aba3a5a5405c4752b90d299b2"
+  },
+  "approval": {
+    "approved": true,
+    "approvedBy": "owner",
+    "approvedAt": "2026-12-22"
+  }
+}

@@ -4,13 +4,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = json.loads((ROOT/'planning/p4-detached-fields.json').read_bytes())
+REPORT = ROOT / 'planning' / 'p4-detached-fields.json'
 
 
+@unittest.skipUnless(REPORT.is_file(), 'Requires planning/p4-detached-fields.json')
 class PublishedDetachedStudy(unittest.TestCase):
-    def setUp(self):
-        self.d = REPORT
-        self.m = REPORT['population']
+    @classmethod
+    def setUpClass(cls):
+        cls.d = json.loads(REPORT.read_bytes())
+        cls.m = cls.d['population']
 
     def test_identity(self):
         self.assertEqual(self.d['version'], 'p4-detached-fields-1')

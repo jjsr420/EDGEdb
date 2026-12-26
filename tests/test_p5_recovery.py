@@ -31,15 +31,19 @@ class P5RecoveryTest(unittest.TestCase):
         self.assertIsNone(derive_fps(None, 1.0))
         self.assertIsNone(derive_fps(30, None))
 
+    @unittest.skipUnless(ANALYSIS.is_file(), 'Requires planning/p5-analysis.json')
     def test_dimension_resolution_requires_all_nine(self):
         analysis = json.loads(ANALYSIS.read_bytes())
         summary = summarize_dimension_resolution(analysis['p5_4_selectorSeparation'])
         self.assertEqual(summary['dimensionCount'], EXPECTED_DIMENSIONS)
         self.assertFalse(summary['runtimeClaimsMade'])
-        broken = {'dimensions': {'bodyType': analysis['p5_4_selectorSeparation']['dimensions']['bodyType']}}
+
+    def test_dimension_resolution_rejects_incomplete_sets(self):
+        broken = {'dimensions': {'bodyType': {'explicitBodyTypeField': False}}}
         with self.assertRaises(ValueError):
             summarize_dimension_resolution(broken)
 
+    @unittest.skipUnless(RECOVERY.is_file(), 'Requires the P5 recovery study')
     def test_generated_p5_recovery_invariants(self):
         data = json.loads(RECOVERY.read_bytes())
         self.assertEqual(data['schema'], 1)

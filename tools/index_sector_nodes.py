@@ -17,13 +17,13 @@ sys.path.insert(0, str(BASE))
 from edgedb.deep import verify_source
 from edgedb.headers import first_block, MAX_BLOCK
 from edgedb.names import decode_kark
+from edgedb.paths import stock_roots
 from edgedb.query import Reader
 from edgedb.sector_nodes import ROOT, VERSION, PAGE, ROW, INDEX_ROW, _read_page, pack_nodes, sector_header
 from edgedb.stock import check_space, stamp
 from edgedb.storage import HOME, current, exclusive, open_readonly, fingerprint
 
-ROOTS = {'stock25': Path(r'E:\Project_Re2077\Cyberpunk 2077'),
-         'stock251': Path(r'E:\2077NewOrleans')}
+ROOTS = stock_roots()
 DEST = HOME/'structures'
 REPORT = BASE/'planning'/'sector-nodes.json'
 DDL = """

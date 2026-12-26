@@ -3,11 +3,12 @@ from collections import Counter,defaultdict
 from contextlib import ExitStack,closing
 from pathlib import Path
 from functools import lru_cache
-import json,re,sys,subprocess,zlib
+import json,os,re,sys,subprocess,zlib
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from edgedb.storage import HOME,current,open_readonly
 from edgedb.types_index import RED4
+from edgedb.paths import development_bridge
 CAT='stock251'
 PLAN=ROOT/'planning'
 PUB=HOME/'structures'
@@ -23,7 +24,7 @@ def metadata():
     # No constructors. Only the pinned EDGEkit library's declaration metadata.
     source=r"""
 $ErrorActionPreference='Stop'
-$file=(Resolve-Path -LiteralPath '../EDGEkit-dev/runtime/REDbridge/WolvenKit.RED4.dll').Path
+$file=(Resolve-Path -LiteralPath $env:EDGEDB_RED4_DLL).Path
 if((Get-FileHash -LiteralPath $file).Hash -ne '__RED4__'){throw 'Unrecognized library'}
 $stream=[System.IO.File]::OpenRead($file)
 $reader=[System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -47,6 +48,7 @@ try {
 }finally{$reader.Dispose();$stream.Dispose()}
 """
     result=subprocess.run(['pwsh.exe','-NoProfile','-NonInteractive','-Command',source.replace('__RED4__',RED4)],
+                          env=dict(os.environ,EDGEDB_RED4_DLL=str(development_bridge()/'WolvenKit.RED4.dll')),
                           cwd=ROOT,check=True,capture_output=True,text=True)
     data=json.loads(result.stdout)
     need(data['fields']==dict(Default=0,Obligatory=1,Template=2,Soft=4,Embedded=8,Inplace=16),'Flag schema changed')

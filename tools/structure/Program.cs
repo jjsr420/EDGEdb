@@ -69,7 +69,7 @@ static class Program
     static void Main(string[] args)
     {
         string dir=args[0];
-        var dll=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        var dll=args.Length>2 ? Path.GetFullPath(args[2]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             @"EDGEkit\User\globalStorage\edgemodders.redcode-cyberpunk\bridge\0.24.0\kraken.dll");
         using var pin=File.OpenRead(dll);
         if(pin.Length!=214016 || Convert.ToHexStringLower(SHA256.HashData(pin))!="41827e9ce3b4e8a9f8743a6a71d7a893a8ed80b6266e1ecf02b62949ddc4e939")

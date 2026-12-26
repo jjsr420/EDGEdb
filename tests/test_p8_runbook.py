@@ -19,6 +19,8 @@ def load(name):
     return json.loads((PLAN / name).read_text('utf8'))
 
 
+@unittest.skipUnless(all((PLAN / name).is_file() for name in ('p8-runbook.json', 'p8-predictions.json', 'p8-exit.json')),
+                     'Requires the private P8 runbook and predictions')
 class RunbookAudit(unittest.TestCase):
 
     @classmethod
@@ -60,6 +62,8 @@ class RunbookAudit(unittest.TestCase):
                 self.assertTrue(row['blocker'], f"{row['id']} is pending with no stated blocker")
                 self.assertTrue(row['needs'], f"{row['id']} is pending with no stated need")
 
+    @unittest.skipUnless((p8_runbook.HOME / 'structures/current.json').is_file() and
+                         (ROOT / 'docs' / 'P8_RUNBOOK.md').is_file(), 'Requires the private study and runbook Markdown')
     def test_outputs_are_current(self):
         """Rebuild and compare byte for byte, the way --check does."""
         reader = p8_runbook.published(p8_runbook.HOME)

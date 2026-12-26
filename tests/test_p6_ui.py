@@ -8,6 +8,7 @@ UI = ROOT / 'planning' / 'p6-ui.json'
 
 
 class P6UiTest(unittest.TestCase):
+    @unittest.skipUnless(UI.is_file(), 'Requires the P6 UI study')
     def test_generated_p6_ui_invariants(self):
         data = json.loads(UI.read_bytes())
         self.assertEqual(data['schema'], 1)

@@ -9,6 +9,7 @@ DOC = ROOT / 'docs' / 'P7_KICKOFF.md'
 
 
 class P7KickoffTest(unittest.TestCase):
+    @unittest.skipUnless(KICKOFF.is_file(), 'Requires the P7 kickoff study')
     def test_generated_p7_kickoff_invariants(self):
         self.assertTrue(KICKOFF.exists())
         self.assertTrue(DOC.exists())

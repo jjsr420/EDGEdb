@@ -20,6 +20,7 @@ class P6QuestsTest(unittest.TestCase):
         self.assertEqual(parse_bool_int('false'), 0)
         self.assertIsNone(parse_bool_int('maybe'))
 
+    @unittest.skipUnless(QUESTS.is_file(), 'Requires the P6 quest study')
     def test_generated_p6_quests_invariants(self):
         data = json.loads(QUESTS.read_bytes())
         self.assertEqual(data['schema'], 1)
