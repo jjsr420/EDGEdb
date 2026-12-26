@@ -8,6 +8,8 @@ are additional imports.
 > [recovery-v1 downloads](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1)
 > and the [Windows setup guide](../docs/FULL_DATABASE.md). The Git checkout contains
 > code and checksums. The database files are GitHub release assets.
+> The [historical recovery guide](../docs/FULL_DATABASE.md#companion-database-dump)
+> covers the separate 639-table snapshot, including the legacy migration tables.
 >
 > Read [UI_HANDOFF.md](UI_HANDOFF.md) before changing the explorer, the static serving in
 > `api.mjs`, or `test-api.mjs`.

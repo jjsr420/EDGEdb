@@ -34,7 +34,7 @@ The command verifies the database and writes `.local/recovery/verification.json`
 
 [Download checksums](pg/release-assets.json) · [Complete file checksums](pg/publication.json) · [Table inventory](pg/reference-tables.json) · [Check every database row](docs/FULL_DATABASE.md#check-every-row)
 
-The collection also includes a [historical 639-table database dump](docs/FULL_DATABASE.md#companion-database-dump). The original ZIP is private. Use the sanitized GitHub release for recovery.
+**Need the entire December 24 database including the older migration tables?** The [sanitized historical release](https://github.com/jjsr420/EDGEdb/releases/tag/historical-v1) restores all **639 tables, 219,895,532 rows and 503 indexes**. Use the [historical restore instructions](docs/FULL_DATABASE.md#companion-database-dump) and a separate database. Keep the original ZIP private.
 
 **Upgrading an older kit?** Follow [the redaction and migration guide](docs/REDACTION.md) to correct recorded Windows profile paths, export portable file stamps and check an existing database. Use the matching recovery files for this release.
 

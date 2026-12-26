@@ -8,7 +8,13 @@ The [full database](docs/FULL_DATABASE.md) covers 32 application tables in `publ
 
 The [recovery-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) offers the backup in 26 parts or the 304-file input ZIP in 42 parts. The downloader checks the [individual parts](pg/release-assets.json) and [assembled files](pg/publication.json). The [setup guide](docs/FULL_DATABASE.md) covers a new PostgreSQL database and the web explorer.
 
-After either route, expect `ok` to be true in `.local/recovery/verification.json`. The verifier checks 315 structure manifest entries, eight detailed row projections and [six checks for identifying data](docs/REDACTION.md). Large tables are compared by schema and exact row counts. See [verification coverage](docs/FULL_DATABASE.md#check-the-result) for details.
+After either route, expect `ok` to be true in `.local/recovery/verification.json`. The verifier checks 315 structure manifest entries, eight detailed row projections and [six checks for identifying data](docs/REDACTION.md). Large tables are compared by schema and exact row counts. The additional [all-row comparison](docs/FULL_DATABASE.md#check-every-row) checks the contents of every table against [SHA-256 fingerprints](pg/row-checksums.json).
+
+## December 24 historical snapshot
+
+[Historical recovery](docs/FULL_DATABASE.md#companion-database-dump) preserves 639 tables, 219,895,532 rows and 503 indexes, including the 296 earlier migration tables. Use the [43 historical parts](pg/historical-release.json) and [historical inventory](pg/historical-tables.json) together. Keep the original companion ZIP private.
+
+During release preparation, all 639 per-table row counts matched the original dump. The exported row data matched byte for byte in 631 tables. In the other eight, changes were confined to 810 source stamps across seven tables and nine documents in `edb_documents`. The restored historical database passed all 11 redaction checks. Its expected counts differ from the explorer publication above.
 
 ## Reference counts
 

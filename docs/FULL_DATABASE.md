@@ -1,6 +1,11 @@
 # Recreating the complete EDGEdb database
 
-Use the [**recovery-v1 GitHub release**](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) to recreate **347 tables and 129,942,874 rows** covering both stock builds and the historical studies. The quickest route restores a PostgreSQL backup. The other route imports the 304 SQLite and JSON inputs that produced the database. **Choose one download** and use an empty database.
+Choose the edition that matches your goal. The source code, checksums and all recovery files are on GitHub. Use a separate empty database for each edition.
+
+| Goal | Release | What it recreates |
+| --- | --- | --- |
+| [Use the web explorer](#get-the-matching-code) | [recovery-v1](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) | 347 application and study tables with 129,942,874 rows. Restore a backup or import the 304 SQLite and JSON files. |
+| [Restore the entire December 24 dump](#companion-database-dump) | [historical-v1](https://github.com/jjsr420/EDGEdb/releases/tag/historical-v1) | All 639 historical tables, including old migration copies, with 219,895,532 rows and 503 indexes. |
 
 These instructions use Windows, PowerShell 7, Git, Python 3.14 and PostgreSQL 18.3. Install the PostgreSQL server and command line tools, including `psql` and `pg_restore`. You can also connect to an existing server with those client tools. Install Node.js 24 with npm for the web explorer or source import. The backup restore and verification work without Node. Neither route requires the game, REDbridge, an editor or a live probe.
 
@@ -14,13 +19,42 @@ Set-Location EDGEdb
 git checkout recovery-v1
 ```
 
-Stay in the repository root for the rest of the guide. Git includes the tools, [checksums for the numbered parts](../pg/release-assets.json), [complete file checksums](../pg/publication.json) and [table inventory](../pg/reference-tables.json). The large database files are attached separately to the release.
+Stay in the repository root for the rest of the guide. Git includes the tools, [checksums for the numbered parts](../pg/release-assets.json), [complete file checksums](../pg/publication.json) and [table inventory](../pg/reference-tables.json). The large database files are attached separately to the release. For the explorer, continue to [Choose a download](#choose-a-download).
 
 ## Companion database dump
 
 The original database dump ZIP is part of the EDGEdb collection. It contains `edgedb_18.3.dump`, a PostgreSQL custom-format backup made on December 24, 2026, plus the archive listing, dump log, plan and installation guide. It has **639 tables and 503 indexes**. It contains personal details and should stay private.
 
 The historical database and the explorer edition share 343 table names. The historical database also has 296 older migration tables. The current database adds four tables under `s_nodes` and corrects study field types and projections. The editions overlap. Keep them in separate databases. Both explorer recovery routes work independently of the original ZIP.
+
+### Restore the sanitized historical edition
+
+Use the [historical-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/historical-v1) and its matching code. Start in a parent directory. Allow 11.52 GB for the download, about 54 GB for historical tables and indexes, and additional disk space for transaction logs and temporary files. PostgreSQL 18.3, Python 3.14 and PowerShell 7 were used for this procedure. The restore does not require Node.js.
+
+```powershell
+git clone --branch historical-v1 --single-branch https://github.com/jjsr420/EDGEdb.git EDGEdb-history
+Set-Location EDGEdb-history
+python -B tools/download_database.py --historical
+$history = '.local/recovery/EDGEdb-historical.pgarchive'
+python -B tools/restore_historical.py --historical $history --check
+```
+
+Repeat the download command after an interruption. It verifies [43 numbered files](../pg/historical-release.json) and the [assembled checksum](../pg/historical-tables.json). For manual downloads use `EDGEdb-historical.pgarchive.001` through `.043` and append `--from-parts 'D:\EDGEdb-parts'` to the download command.
+
+Follow [Prepare the destination](#prepare-the-destination) and [Set the connection](#set-the-connection) below. Use `edgedb_historical` in place of `edgedb_rebuilt` in **both** the SQL and the PowerShell settings. Return here in the same terminal and run the following commands.
+
+```powershell
+python -B tools/restore_historical.py --historical $history --pg-bin $pg
+$result = Get-Content .local/recovery/historical-verification.json -Raw | ConvertFrom-Json
+$result.ok
+$result.rows
+$result.indexes
+$result.identityChecks
+```
+
+Expect `True`, **219,895,532 rows**, **503 indexes** and zero flagged rows in all 11 checks. The loader checks the file before connecting, restores in a single transaction and checks every table's row count. Use `python -B tools/restore_historical.py --verify-only --pg-bin $pg` to repeat the database checks without restoring. Clear the password with `Remove-Item Env:EDGEDB_PGPASSWORD` when finished.
+
+This preserves the original table layouts, empty tables, migration copies and earlier projections. For example, the historical animation join has 28 rows. The explorer edition has 43,801. The historical P8 document retains the observed prediction, while the older typed fields do not reflect that claim. Use the explorer edition for the current web app. The historical release changes nine planning documents and zeros device and file IDs in 810 source stamps. It omits local log files, login roles and the private ZIP. No external file share is required.
 
 ## Choose a download
 
@@ -147,7 +181,7 @@ The extraction destination must be new or empty. Add `--check` to either full re
 
 The public schema has 32 application tables. It includes one manifest row per structure table. Row totals include overlapping representations such as an import in the graph and its position in a ledger. They count physical database rows.
 
-One retained impact study has a `.stage.sqlite` suffix. Its original SHA-256 identifies it as the completed extract. The loader excludes other stages, duplicate extracts and the misplaced empty stock catalog. Historical notes mention an earlier 343-table publication. The preserved source inventory now contains 347. The discarded migration copies named `edb_stock*` and `edb_struct_*` outside the explorer's canonical table list are not part of this release. `edb_struct_import` is the canonical manifest and is included.
+One retained impact study has a `.stage.sqlite` suffix. Its original SHA-256 identifies it as the completed extract. The loader excludes other stages, duplicate extracts and the misplaced empty stock catalog. Historical notes mention an earlier 343-table publication. The preserved explorer inventory now contains 347. It includes `edb_struct_import`, the canonical manifest. The [historical edition](#companion-database-dump) separately preserves the 296 older tables named `edb_stock*`, `edb_deep_stock*` and `edb_struct_*` outside the explorer inventory.
 
 ## Check the result
 

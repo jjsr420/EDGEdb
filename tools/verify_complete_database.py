@@ -421,14 +421,14 @@ STAMP_TABLES = ('public.edb_sources', 's_source_files.files',
 DOCUMENT_TABLES = {'public.edb_documents': 'content', 'public.edb_classifications': 'evidence'}
 
 
-def redaction_sql():
+def redaction_sql(stamp_tables=STAMP_TABLES):
     """Report counts only, never a profile name or a device/file identifier."""
     profile = (r'(?<![a-z0-9_])[a-z]:[\\/]+(users|documents and settings)[\\/]+'
                r'(?!(public|default|default user|all users|%username%)([\\/]|"))[^\\/"]')
     sensitive = r'"(ownerNote|verbatimOrder|savesBefore|savesAfter)"\s*:|\m(manual|quick|auto)save[-_ ]?[0-9]+'
     stamp = r'^\s*\[\s*[0-9]+\s*,\s*-?[0-9]+\s*,\s*0\s*,\s*0\s*\]\s*$'
-    for table in (*STAMP_TABLES, *DOCUMENT_TABLES):
-        if table in STAMP_TABLES:
+    for table in (*stamp_tables, *DOCUMENT_TABLES):
+        if table in stamp_tables:
             problem = f"stamp IS NULL OR stamp !~ '{stamp}'"
         else:
             problem = f"{DOCUMENT_TABLES[table]}::text ~* '{profile}|{sensitive}'"
@@ -544,7 +544,7 @@ def parse_rows(raw):
     return inv
 
 
-def pg_inventory(pg_bin, *, all_rows=False):
+def run_psql(pg_bin, sql):
     psql = 'psql.exe' if os.name == 'nt' else 'psql'
     if pg_bin is not None:
         psql = str(pg_bin / psql if pg_bin.is_dir() else pg_bin)
@@ -554,14 +554,18 @@ def pg_inventory(pg_bin, *, all_rows=False):
         env[key] = env.get('EDGEDB_' + key, default)
     env.update(PGAPPNAME='edgedb-complete-verifier', PGCLIENTENCODING='UTF8', PGOPTIONS='-c default_transaction_read_only=on')
     result = subprocess.run([psql, '-X', '-qAt', '-w', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
-                            input=verification_sql(all_rows=all_rows).encode(), env=env, capture_output=True)
+                            input=sql.encode(), env=env, capture_output=True)
     if result.returncode:
         diagnostic = result.stderr.decode('utf-8', 'replace')
         if env['PGPASSWORD']:
             diagnostic = diagnostic.replace(env['PGPASSWORD'], '[redacted]')
         print(diagnostic[:1500], file=sys.stderr)
         raise ValueError(f'psql failed with exit code {result.returncode}. See stderr.')
-    return parse_rows(result.stdout)
+    return result.stdout
+
+
+def pg_inventory(pg_bin, *, all_rows=False):
+    return parse_rows(run_psql(pg_bin, verification_sql(all_rows=all_rows)))
 
 
 def compare(source, pg, *, require_redaction=False, checksums=None):

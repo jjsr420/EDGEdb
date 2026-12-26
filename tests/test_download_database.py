@@ -55,6 +55,16 @@ class ReleaseDownloads(unittest.TestCase):
     def save(self):
         (self.root / "pg/release-assets.json").write_text(json.dumps(self.release))
         (self.root / "pg/publication.json").write_text(json.dumps(self.pub))
+        (self.root / "pg/historical-release.json").write_text(json.dumps(dict(self.release, tag=dl.HISTORICAL_TAG)))
+        (self.root / "pg/historical-tables.json").write_text(json.dumps(self.pub))
+
+    def test_historical_uses_its_own_github_tag(self):
+        self.http.side_effect = [response(chunk) for chunk in self.pieces]
+        self.assertEqual(dl.download("historical", self.dest).read_bytes(), self.data)
+        urls = [item.args[0].full_url for item in self.http.call_args_list]
+        self.assertEqual(urls, [
+            "https://github.com/jjsr420/EDGEdb/releases/download/historical-v1/EDGEdb-historical.pgarchive."
+            + f"{i:03d}" for i in range(1, 4)])
 
     def test_offline_cli_and_verified_existing_files(self):
         for kind, name in dl.NAMES.items():

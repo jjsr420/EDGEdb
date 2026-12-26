@@ -1,0 +1,227 @@
+{
+  "tag": "historical-v1",
+  "files": {
+    "historical": {
+      "name": "EDGEdb-historical.pgarchive",
+      "bytes": 11518325056,
+      "sha256": "d8b61c62eaa09ed29f2c6ca0391235938c0cdb15bfe4dbe3a72b73e7c66b81f6",
+      "parts": [
+        {
+          "name": "EDGEdb-historical.pgarchive.001",
+          "bytes": 268435456,
+          "sha256": "8922585e9365bf1d1b2e4e3d0088560e9cd54fe761192662538b6f88c42db722"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.002",
+          "bytes": 268435456,
+          "sha256": "113b7681c1a257525789495e6ab2ec5f73e70dd8e804a66c542879c6e4622b2e"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.003",
+          "bytes": 268435456,
+          "sha256": "f001ef7186b1993d7be4f94b90724f95a787b3c55d6cec84d3cf944149e981de"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.004",
+          "bytes": 268435456,
+          "sha256": "f21554557f4ffff02ce98dc42f66e145427d83f97fc202be98ac696521c0ea32"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.005",
+          "bytes": 268435456,
+          "sha256": "a2165b4ae86f677cf803cecd5506c128cae3ddd7e8e32f6a684078b3b71a5c16"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.006",
+          "bytes": 268435456,
+          "sha256": "10f5d701ea64a6554554576d0a3160a6bd82d5a0a35e73e080e21c161d19063f"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.007",
+          "bytes": 268435456,
+          "sha256": "784ace61aca566076f194d15e1f5c694d2a67015682c8ce4cc64f0bb3966ffee"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.008",
+          "bytes": 268435456,
+          "sha256": "b8fb87da0fc09f5b553f56158a30e8c151d60fd70b679317473c9cd2fb835d3d"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.009",
+          "bytes": 268435456,
+          "sha256": "7558d921ca4de536cb94947249fd20e38e43a0f4e1ca01c7b19bc02791224aa0"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.010",
+          "bytes": 268435456,
+          "sha256": "61f5da83810e42b9ce4a0274d1ed08a556b20e72121f05737b6617d185de1da3"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.011",
+          "bytes": 268435456,
+          "sha256": "5f6abda1cd888146e421979821e479050d871be80f2ea1c2f77eadab3e51457f"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.012",
+          "bytes": 268435456,
+          "sha256": "beb00bddc9aac7e2b7101039d86fef9873f6e97279ca12b70086ec820e3fe35f"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.013",
+          "bytes": 268435456,
+          "sha256": "98e4cebce6b341e367bca04f8c13960b4e6cebd48e5b86696e96c0dcf302a07f"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.014",
+          "bytes": 268435456,
+          "sha256": "4f8be66668947ee388c8f216526b5cc76511b756abdfc51202f1a18fb43b6b9d"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.015",
+          "bytes": 268435456,
+          "sha256": "794eba38b1055b1a3169d835e2afea9092d8b08c8ef74da217273160828c4e89"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.016",
+          "bytes": 268435456,
+          "sha256": "bd55eb164a17b3af49e15531e2ff2f6290701d9fff92fd785b5a81a4e4f4c221"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.017",
+          "bytes": 268435456,
+          "sha256": "875e2e3068a221c58fdfb72c4c391f777fb1bbb20870e6425d8b217e4f0b84be"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.018",
+          "bytes": 268435456,
+          "sha256": "c0fca3a919d8e43b2769cd1da2a0570ca5948a0c19cf320ddec3273be4f8c8f6"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.019",
+          "bytes": 268435456,
+          "sha256": "2a7591071f7739cdebba56875546a2e947a0cbb55d32cefd24951ecd5ca950b2"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.020",
+          "bytes": 268435456,
+          "sha256": "7060889c27eee7a8a6fd462a69180b3d40dd6000d4544ccf3f0c157d1a6a2485"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.021",
+          "bytes": 268435456,
+          "sha256": "d5f38ceb730fa00194977ead48f6d5e86a9ed4a474c7be3f61570bd012a16ce9"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.022",
+          "bytes": 268435456,
+          "sha256": "2433b25c242b8af3ae99184783f791305240fcacdf0f92da1c489aca86b698ab"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.023",
+          "bytes": 268435456,
+          "sha256": "c9e50c7b3cabaf57bb314536038e800a47ce3d04c0ce1c44e3ff659a1224a1b1"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.024",
+          "bytes": 268435456,
+          "sha256": "c02b39ad83a3be1dd1ea494691b76f4458dce3637f7adbed7c8978e7e8e13b3e"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.025",
+          "bytes": 268435456,
+          "sha256": "5e6b3730c3fa8036e4660fea6ed82d2999a59c6cd8ada5e594265f94db0a95be"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.026",
+          "bytes": 268435456,
+          "sha256": "82bd4f20791a94d40b29df88b094463107b73d2c842bea1eed2b1d76cb0cf38c"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.027",
+          "bytes": 268435456,
+          "sha256": "3d897b93e3d56177e9dcd372bdbc5e12f13b4c701089052ea82ea213b6ab0f77"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.028",
+          "bytes": 268435456,
+          "sha256": "cd5af8e3d3b939f1760c0c6e39f44ac669bf6ecf9bb5176b71e584738d970911"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.029",
+          "bytes": 268435456,
+          "sha256": "5b3e249e6727510d41c043e37525e9fe02a2498f013f38249d5fddf6fd0d17d8"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.030",
+          "bytes": 268435456,
+          "sha256": "94801e41dc54f13cfa6fba4f24c020d97068410d6a69a1b6c25f91c50194011f"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.031",
+          "bytes": 268435456,
+          "sha256": "a3db169bee9d3f6f56a40f1e18e40080ff68b7d775fdf3b948fb93b310c639d2"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.032",
+          "bytes": 268435456,
+          "sha256": "0cd2f946f22ab1354d98c5d0c041eeef0253f05804fd5c27ef737a0a6219524b"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.033",
+          "bytes": 268435456,
+          "sha256": "30996f584f0e65edf2e214df4ce193ec5aa3f5f0a8913f4a3166168d2e2a27fc"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.034",
+          "bytes": 268435456,
+          "sha256": "98c33c0b0841b9e5be4cf5f12e623ae4d177c4c0f70c0c7cac3a7bd730844d3c"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.035",
+          "bytes": 268435456,
+          "sha256": "389fd28ae5deaf0601bf9ff64269db1a55c07d290b259b11e0ec0faed6387e81"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.036",
+          "bytes": 268435456,
+          "sha256": "2835e839a15664fe5c9a6a1933f34f4197384066536f8ea44d816da16f15cb5d"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.037",
+          "bytes": 268435456,
+          "sha256": "0294323dc52abc006c10e43a83c9e5e540657ec5bbf21d54bf3bd3535d01845c"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.038",
+          "bytes": 268435456,
+          "sha256": "21ca8d696e2452f22ded2f6fe49496e46e7d2c9e71552285128132088be70400"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.039",
+          "bytes": 268435456,
+          "sha256": "a0a677926879421a0a5039a3386a2f90ce60af43c9700e2f1e7ee3f338b6253b"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.040",
+          "bytes": 268435456,
+          "sha256": "3c2b48c102ee85ba8b53867c98e6e97a7dfcc1ddd1676ebb030c3d6d52672948"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.041",
+          "bytes": 268435456,
+          "sha256": "2d0ed908b5f8b112232aac39d49ff14d1642db2ea26591c763ae8bfae22ab4d2"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.042",
+          "bytes": 268435456,
+          "sha256": "5383a797756e0770b13adf3015e72675f1794a502df0761c859cab34ba1b8c12"
+        },
+        {
+          "name": "EDGEdb-historical.pgarchive.043",
+          "bytes": 244035904,
+          "sha256": "667888dbc3ce6ccad427bc64ab5fef4630715ec27d57bbc2f51ed01682c71559"
+        }
+      ]
+    }
+  }
+}

@@ -7,7 +7,7 @@ To open the entire database, follow [the GitHub download, restore and web app gu
 ## What to build
 
 * For the complete publication, use the [recovery-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) with `git checkout recovery-v1`. Run `python -B tools/download_database.py --backup` for the prepared PostgreSQL database or use `--archive` for its 304 SQLite and JSON inputs. The [recovery guide](docs/FULL_DATABASE.md) covers both routes and verification of all 347 tables.
-* The full collection also includes the [original 639-table database dump](docs/FULL_DATABASE.md#companion-database-dump). Keep the original ZIP private and use the sanitized GitHub recovery files.
+* For the December 24 snapshot, follow the [639-table restoration instructions](docs/FULL_DATABASE.md#companion-database-dump) with [historical-v1](https://github.com/jjsr420/EDGEdb/releases/tag/historical-v1) in another empty database. Keep the original ZIP private.
 * For a previous kit or an existing database, use the [identifier checks and migration instructions](docs/REDACTION.md). Keep active game-validation receipts separate from the portable export.
 * For a file or dependency lookup, build one registered game version with `tools/rebuild.py`. The SQLite reader works directly on that result. [Current checks](CHECKPOINT.md) list the counts to expect.
 * For the web explorer, [start the API](docs/FULL_DATABASE.md#open-the-explorer) against the verified database. A single imported catalog also works with the core API. [PostgreSQL setup](pg/README.md) covers the connection, import modes and smoke tests.

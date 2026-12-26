@@ -81,6 +81,15 @@ def restore(args, binaries, report):
     if args.check:
         print('The complete PostgreSQL backup matches this release.')
         return
+    restore_archive(args.backup, binaries)
+    subprocess.run([sys.executable, '-B', 'tools/verify_complete_database.py',
+                    '--reference', tables, '--pg-bin', binaries, '--output', report],
+                   cwd=ROOT, check=True)
+    print('Restored database verified. Report saved to', report)
+
+
+def restore_archive(backup, binaries):
+    """Load a previously authenticated archive into an empty EDGEdb destination."""
     suffix = '.exe' if os.name == 'nt' else ''
     env = dict(os.environ)
     for key, default in [('PGUSER', None), ('PGDATABASE', None), ('PGPASSWORD', None),
@@ -94,11 +103,7 @@ def restore(args, binaries, report):
     print('Restoring the verified backup in one transaction...', flush=True)
     subprocess.run([binaries / ('pg_restore' + suffix), '-w', '--no-owner', '--no-privileges',
                     '--single-transaction', '--exit-on-error', '--dbname', env['PGDATABASE'],
-                    args.backup.absolute()], env=env, check=True)
-    subprocess.run([sys.executable, '-B', 'tools/verify_complete_database.py',
-                    '--reference', tables, '--pg-bin', binaries, '--output', report],
-                   env=env, cwd=ROOT, check=True)
-    print('Restored database verified. Report saved to', report)
+                    backup.absolute()], env=env, check=True)
 
 
 def rebuild(args):

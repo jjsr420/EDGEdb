@@ -84,6 +84,16 @@ The checks look for specific known patterns. Review any newly written free-text 
 
 ## I have a previous PostgreSQL database or backup
 
+### December 24 companion ZIP
+
+Keep the original ZIP and its logs private. It contains an earlier database layout with extra copies of the catalog and source receipts. A check of the explorer's six locations alone misses these copies. To retain that layout, use the [sanitized 639-table release](FULL_DATABASE.md#companion-database-dump) in a new database. Use the matching `historical-v1` checkout and the historical verification command, not the 347-table reference.
+
+In the historical release the same four stamp tables account for 582 rows. The two `edb_stock*_sources` copies add 114 rows and `edb_struct_repair_payloads_done` adds another 114. The two other legacy stamp tables, `edb_struct_source_files_files` and `edb_struct_source_integrity_checks`, are empty. All nine stamp columns and both document columns are checked. The historical export retains the original paths relative to the study directory and the earlier study names.
+
+If a check fails, download the appropriate edition into a new directory, confirm the file checksum with `--check`, then restore into another empty UTF-8 database. Never attach the original ZIP to a public issue. Report the failed table names and counts without copying row values.
+
+### Explorer database
+
 A correction to the ZIP does not update a database or backup made earlier. Use the `recovery-v1` checkout and run `python -B tools/download_database.py --backup` for the matching `EDGEdb-complete.pgarchive`. [Restore it to an empty database](FULL_DATABASE.md#prepare-the-destination). A previous backup fails the new checksum check by design. Keep the expected digest unchanged.
 
 To inspect an existing dedicated target, set the connection variables for that target and use a new report path. This comparison is read-only.

@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION = ROOT / ".local/recovery"
 TAG = "recovery-v1"
 BASE = f"https://github.com/jjsr420/EDGEdb/releases/download/{TAG}/"
-NAMES = {"backup": "EDGEdb-complete.pgarchive", "archive": "EDGEdb-full-inputs.zip"}
+HISTORICAL_TAG = "historical-v1"
+NAMES = {"backup": "EDGEdb-complete.pgarchive", "archive": "EDGEdb-full-inputs.zip",
+         "historical": "EDGEdb-historical.pgarchive"}
 BLOCK = 4 * 1024 * 1024
 ATTEMPTS = 4
 
@@ -33,10 +35,14 @@ def log(message):
 
 def file_record(kind):
     """The local release list describes the split. Publication pins the whole file."""
-    release = json.loads((ROOT / "pg/release-assets.json").read_bytes())
-    publication = json.loads((ROOT / "pg/publication.json").read_bytes())
-    if not isinstance(release, dict) or release.get("tag") != TAG:
-        raise ValueError(f"Expected release {TAG} in pg/release-assets.json")
+    historic = kind == "historical"
+    parts_file = ROOT / ("pg/historical-release.json" if historic else "pg/release-assets.json")
+    reference = ROOT / ("pg/historical-tables.json" if historic else "pg/publication.json")
+    tag = HISTORICAL_TAG if historic else TAG
+    release = json.loads(parts_file.read_bytes())
+    publication = json.loads(reference.read_bytes())
+    if not isinstance(release, dict) or release.get("tag") != tag:
+        raise ValueError(f"Expected release {tag} in {parts_file.name}")
     name = NAMES[kind]
     record = release["files"][kind]
 
@@ -50,7 +56,7 @@ def file_record(kind):
     validate(record, name)
     if (record["bytes"] != publication[kind + "Bytes"]
             or record["sha256"] != publication[kind + "Sha256"]):
-        raise ValueError(f"{name} does not match pg/publication.json")
+        raise ValueError(f"{name} does not match pg/{reference.name}")
     parts = record.get("parts")
     if not isinstance(parts, list) or not parts:
         raise ValueError(f"No parts listed for {name}")
@@ -71,7 +77,8 @@ class SecureRedirect(HTTPRedirectHandler):
 
 def open_part(name):
     # Always start with the public release URL. Signed CDN redirects can expire.
-    request = Request(BASE + name, headers={"User-Agent": "EDGEdb-recovery",
+    base = BASE.replace(TAG, HISTORICAL_TAG) if name.startswith(NAMES["historical"] + ".") else BASE
+    request = Request(base + name, headers={"User-Agent": "EDGEdb-recovery",
                                            "Accept": "application/octet-stream",
                                            "Accept-Encoding": "identity"})
     return build_opener(SecureRedirect()).open(request, timeout=90)
@@ -203,7 +210,7 @@ def download(kind, destination=DEFAULT_DESTINATION, from_parts=None):
             append_part(stream, part, from_parts)
             size = stream.tell()
             log(f"Verified {index}/{len(parts)} parts ({size:,} bytes).")
-        log("Verifying assembled file against pg/publication.json.")
+        log("Verifying assembled file against the release checksum.")
         if not verify_file(stream, record):
             raise ValueError("Assembled file failed SHA-256 or length verification.")
     # Neither operation replaces a file that appeared while we were downloading.
@@ -218,12 +225,14 @@ def download(kind, destination=DEFAULT_DESTINATION, from_parts=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
         "Rerun the same command to resume. Completed parts are checked before reuse. "
-        "The final file is verified against pg/publication.json. Existing files are never replaced."))
+        "The final file is verified against the selected release. Existing files are never replaced."))
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--backup", action="store_const", dest="kind", const="backup",
                        help="PostgreSQL backup for direct restore")
     group.add_argument("--archive", action="store_const", dest="kind", const="archive",
                        help="ZIP of SQLite and JSON inputs for a full rebuild")
+    group.add_argument("--historical", action="store_const", dest="kind", const="historical",
+                       help="Sanitized December 24 database with the 296 older migration tables")
     parser.add_argument("--destination", type=Path, default=DEFAULT_DESTINATION, metavar="DIR",
                         help="output folder (default .local/recovery under the repository root)")
     parser.add_argument("--from-parts", type=Path, metavar="DIR",
