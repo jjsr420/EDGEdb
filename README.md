@@ -9,18 +9,32 @@ Stock results describe files on disk. [The P8 study](docs/P8_REPRODUCTION.md) se
 
 ## Recreate the complete database
 
-The complete application database contains **347 tables and 129,942,874 rows** across both game versions and the historical studies. Use the [full database guide](docs/FULL_DATABASE.md) to prepare an empty PostgreSQL database and configure the connection. Choose **one** matching private input file. These files contain historical research data and are distributed separately from the public code.
+To explore both game versions and the historical studies, start with the **[GitHub recovery release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1)**. The complete PostgreSQL database has **347 tables and 129,942,874 rows**. You can restore it without the game, REDbridge or a previous EDGEdb installation.
+
+**[Follow the Windows setup guide](docs/FULL_DATABASE.md)** for the PostgreSQL login, empty database, verification and browser launch. The restore uses Python and PostgreSQL 18. The web app and the optional source import use Node.js 24 and npm.
+
+In PowerShell 7, get the matching code and download the prepared backup. The download tool assembles the numbered release files and checks their SHA-256 digests.
 
 ```powershell
-# Restore the prepared PostgreSQL database
-python -B tools/rebuild.py --all --backup 'D:\Backups\EDGEdb-complete.pgarchive'
-
-# Or rebuild every table from the original SQLite and JSON inputs
-npm ci --prefix pg
-python -B tools/rebuild.py --all --archive 'D:\Backups\EDGEdb-full-inputs.zip'
+git clone https://github.com/jjsr420/EDGEdb.git
+Set-Location EDGEdb
+git checkout recovery-v1
+python -B tools/download_database.py --backup
 ```
 
-Both commands verify the result. See the [table inventory](pg/reference-tables.json) and [release checksums](pg/publication.json). The original installation and game files are unnecessary for these two routes.
+After [preparing the destination](docs/FULL_DATABASE.md#prepare-the-destination), run the restore from the repository root in the same terminal.
+
+```powershell
+python -B tools/rebuild.py --all --backup .local/recovery/EDGEdb-complete.pgarchive --pg-bin $pg
+```
+
+The command verifies the database and writes `.local/recovery/verification.json`. When it reports `"ok": true`, [refresh statistics and open the explorer](docs/FULL_DATABASE.md#open-the-explorer) at <http://127.0.0.1:8787/>.
+
+**Prefer to import from SQLite and JSON?** Choose [route B](docs/FULL_DATABASE.md#choose-a-download) instead. It uses `python -B tools/download_database.py --archive` and imports all 304 inputs. Choose one route per empty database.
+
+[Download checksums](pg/release-assets.json) · [Complete file checksums](pg/publication.json) · [Table inventory](pg/reference-tables.json) · [Check every database row](docs/FULL_DATABASE.md#check-every-row)
+
+The collection also includes a [historical 639-table database dump](docs/FULL_DATABASE.md#companion-database-dump). The original ZIP is private. Use the sanitized GitHub release for recovery.
 
 **Upgrading an older kit?** Follow [the redaction and migration guide](docs/REDACTION.md) to correct recorded Windows profile paths, export portable file stamps and check an existing database. Use the matching recovery files for this release.
 
@@ -81,14 +95,14 @@ It does **not** need the Python package or any Python script to run. Python is u
 - **Texture preview** (`/api/preview/:key`, off by default): starts `tools/preview_texture.py`, which imports `edgedb/preview.py`. It also needs the local `.local/` catalogs and a local game install with the REDbridge decoder.
 - **Rebuilding the built-in docs** (`pg/docs.html` and the other `pg/docs-*.html` pages): runs `python -B pg/build-docs.py` on the source fragments in `pg/docs-src/`. The built pages are already in `pg/`.
 
-Start it:
+If you restored or imported the complete database, [continue in the same PowerShell session](docs/FULL_DATABASE.md#open-the-explorer) to use its existing connection settings. For a separately configured database, use the following example and substitute your database name and login.
 
 ```powershell
 cd pg
 npm ci
 $env:EDGEDB_PGHOST='localhost'; $env:EDGEDB_PGPORT='5432'
 $env:EDGEDB_PGUSER='edgedb'; $env:EDGEDB_PGDATABASE='edgedb'
-$env:EDGEDB_PGPASSWORD='<password>'
+$env:EDGEDB_PGPASSWORD = Read-Host 'PostgreSQL password' -MaskInput
 node api.mjs
 ```
 
@@ -186,6 +200,6 @@ npm run check:roadmap
 
 ## Reconstruction limits
 
-This checkout contains the code, public study guides and a redacted P8 evidence set. It excludes the original `.local/` databases, `artifacts/` reports, `planning/` archive, private session logs and binaries. Links to generated outputs in older status pages and readers require those local files.
+The Git checkout contains the code, study guides and a redacted P8 evidence set. The [release downloads](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) provide a portable database backup and the inputs used to build it. The original working directory, private session logs, generated `artifacts/` reports and game binaries stay outside the release. Links to local outputs in older status pages and readers may require those files.
 
-A game folder can reproduce the core graph. Historical classifications depend on saved comparisons, observations and review decisions. The [private input pack](docs/FULL_DATABASE.md) preserves these inputs for a complete rebuild. Snapshot identifiers can differ across new scans. [The run order](docs/RUN_ORDER.md) separates the catalog build, optional indexes, historical studies and database imports. [The checkpoint](CHECKPOINT.md) lists comparable counts.
+A game folder can reproduce the core graph. Historical classifications depend on saved comparisons, observations and review decisions. The [release input pack](docs/FULL_DATABASE.md) preserves the results used by the importer. Snapshot identifiers can differ across new scans. [The run order](docs/RUN_ORDER.md) separates the catalog build, optional indexes, historical studies and database imports. [The checkpoint](CHECKPOINT.md) lists comparable counts.

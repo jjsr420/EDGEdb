@@ -1,27 +1,70 @@
 # Recreating the complete EDGEdb database
 
-The reference database contains **347 tables and 129,942,874 rows**. This is the complete application dataset defined by the preserved SQLite and JSON inputs. The [reference inventory](../pg/reference-tables.json) lists every table, its columns and expected counts. The [release record](../pg/publication.json) identifies the matching files.
+Use the [**recovery-v1 GitHub release**](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) to recreate **347 tables and 129,942,874 rows** covering both stock builds and the historical studies. The quickest route restores a PostgreSQL backup. The other route imports the 304 SQLite and JSON inputs that produced the database. **Choose one download** and use an empty database.
 
-There are two ways to put this database on another computer. Each requires one private file alongside the repository. The private files contain research data and historical evidence. Keep them outside Git and share them only with authorized recipients.
+These instructions use Windows, PowerShell 7, Git, Python 3.14 and PostgreSQL 18.3. Install the PostgreSQL server and command line tools, including `psql` and `pg_restore`. You can also connect to an existing server with those client tools. Install Node.js 24 with npm for the web explorer or source import. The backup restore and verification work without Node. Neither route requires the game, REDbridge, an editor or a live probe.
 
-| What you have | Command option | What happens |
-| --- | --- | --- |
-| `EDGEdb-complete.pgarchive` | `--all --backup` | Restore the prepared PostgreSQL database and compare it with the published inventory. |
-| `EDGEdb-full-inputs.zip` | `--all --archive` | Verify and unpack the 304 original source files, import all layers into PostgreSQL, then compare the result directly with the sources. |
-| Extracted input pack with `manifest.json` | `--all --source` | Run the same import and comparison without extracting the ZIP again. |
-| Game files and decoder libraries only | [Build from a game folder](../README.md#build-from-a-game-folder) | Recompute the core graph for one or both versions. Historical observations and classifications require the preserved evidence. |
+## Get the matching code
 
-Neither complete route needs the game, an editor, a live probe, or access to the computer that made the archive. Cloning the public repository alone gives you the code and the reference inventory. It cannot supply the private files.
+In PowerShell 7, start in the parent directory where you want to create `EDGEdb`. If you followed the README and already downloaded the backup, skip to [Prepare the destination](#prepare-the-destination).
 
-The prepared backup is approximately **6.85 GB** and the source ZIP is **11.10 GB**. The PostgreSQL database takes approximately **26.76 GB**. These are decimal sizes. Allow additional disk space for PostgreSQL transaction logs, index construction and temporary files. The source route also needs **26.36 GB** for extraction.
+```powershell
+git clone https://github.com/jjsr420/EDGEdb.git
+Set-Location EDGEdb
+git checkout recovery-v1
+```
 
-For older copies, see [how to remove local identifiers and repack](REDACTION.md). The current kit replaces account paths with a portable profile placeholder and zeros the device and file IDs in 582 exported source stamps. The report includes six identity checks. All six should show zero flagged rows.
+Stay in the repository root for the rest of the guide. Git includes the tools, [checksums for the numbered parts](../pg/release-assets.json), [complete file checksums](../pg/publication.json) and [table inventory](../pg/reference-tables.json). The large database files are attached separately to the release.
+
+## Companion database dump
+
+The original database dump ZIP is part of the EDGEdb collection. It contains `edgedb_18.3.dump`, a PostgreSQL custom-format backup made on December 24, 2026, plus the archive listing, dump log, plan and installation guide. It has **639 tables and 503 indexes**. It contains personal details and should stay private.
+
+The historical database and the explorer edition share 343 table names. The historical database also has 296 older migration tables. The current database adds four tables under `s_nodes` and corrects study field types and projections. The editions overlap. Keep them in separate databases. Both explorer recovery routes work independently of the original ZIP.
+
+## Choose a download
+
+| Route | Parts | Download | Assembled file in `.local/recovery/` |
+| --- | ---: | ---: | --- |
+| [A. Restore the prepared database](#restore-the-prepared-database) | 26 | About 6.85 GB | `EDGEdb-complete.pgarchive` |
+| [B. Build from the source pack](#build-from-the-source-pack) | 42 | About 11.10 GB | `EDGEdb-full-inputs.zip` |
+
+PostgreSQL stores about **26.76 GB** of data and indexes. Leave additional space for transaction logs, index construction and temporary files. Route B also needs **26.36 GB** for extraction. If you keep the downloaded parts, allow room for both those parts and the assembled file. Sizes use decimal GB.
+
+For **route A**, run this command.
+
+```powershell
+python -B tools/download_database.py --backup
+```
+
+For **route B**, run this command instead.
+
+```powershell
+python -B tools/download_database.py --archive
+```
+
+The downloader checks the SHA-256 digest of each part and the assembled file. **If interrupted, repeat the same command.** It rechecks completed parts before reusing them. An existing matching file is reused. If a different file has that name, choose a new destination.
+
+To place the assembled file on another drive, append `--destination 'D:\EDGEdb-downloads'` and use that folder in place of `.local/recovery` for the backup or ZIP path below. Continue to [Prepare the destination](#prepare-the-destination) after the download completes.
+
+### If you downloaded the parts manually
+
+Under **Assets** on the [release page](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1), save every numbered part for your chosen route in one folder. Keep the original names and leading zeros. Each part is 256 MiB except the last part of each file. GitHub's automatic **Source code** downloads contain the checkout only.
+
+* For the backup, get `EDGEdb-complete.pgarchive.001` through `EDGEdb-complete.pgarchive.026`.
+* For the source pack, get `EDGEdb-full-inputs.zip.001` through `EDGEdb-full-inputs.zip.042`.
+
+Run the following for the backup, or change `--backup` to `--archive` for the source pack. This uses your local parts and writes the assembled file to `.local/recovery` by default.
+
+```powershell
+python -B tools/download_database.py --backup --from-parts 'D:\EDGEdb-parts'
+```
+
+If verification fails, check the reported filename against [the part list](../pg/release-assets.json) and download the affected part again from the same release. Keep the expected hashes unchanged. The rebuild commands below take the assembled file.
 
 ## Prepare the destination
 
-The tested environment uses Python 3.14, PostgreSQL 18.3 and Node 24. A restore requires a running PostgreSQL server and a client machine with Python, `psql` and `pg_restore`. For a local Windows installation, install the PostgreSQL 18 server and command line tools together. Node is required for an import from the source pack and for the explorer. Keep the matching checkout and backup together.
-
-Open PowerShell 7 in the repository root. For a fresh local installation, connect as the PostgreSQL administrator. Adjust the executable path and port for your installation.
+For a fresh local installation, connect as the PostgreSQL administrator. Adjust the executable path and port for your installation. If you already have an empty database owned by your login, skip to [Set the connection](#set-the-connection).
 
 ```powershell
 $pg = 'C:\Program Files\PostgreSQL\18\bin'
@@ -44,7 +87,9 @@ CREATE DATABASE edgedb_rebuilt OWNER edgedb ENCODING 'UTF8' TEMPLATE template0;
 
 Use a dedicated database. The loader needs to create tables, indexes and schemas. The complete rebuild refuses a destination that already contains EDGEdb or study tables. It performs no cleanup of an existing publication. Use a new database for another build.
 
-In PowerShell 7, start in the repository root and set these variables for the current terminal. Replace the sample paths and connection settings. Enter the password at the local prompt.
+### Set the connection
+
+Back in PowerShell 7, set the connection for this terminal. Enter the password for the destination login at the prompt. Keep the same terminal open for the rebuild, verification and web app.
 
 ```powershell
 $pg = 'C:\Program Files\PostgreSQL\18\bin'
@@ -55,31 +100,30 @@ $env:EDGEDB_PGDATABASE = 'edgedb_rebuilt'
 $env:EDGEDB_PGPASSWORD = Read-Host 'PostgreSQL password' -MaskInput
 ```
 
-## Route A · Restore the prepared database
+## Restore the prepared database
 
-Use the private PostgreSQL archive matching this release. The first command is an optional read-only check of the table inventory and backup checksum. The second repeats those checks, restores the backup in a single transaction without owner or permission changes from the source system, then runs the verifier.
+For **route A**, use the assembled backup. The wrapper checks the table inventory and backup checksum, restores the backup in one transaction without importing ownership or permission settings, then runs the verifier.
 
 ```powershell
-$backup = 'D:\EDGEdb-backups\EDGEdb-complete.pgarchive'
-python -B tools/rebuild.py --all --backup $backup --check
+$backup = '.local/recovery/EDGEdb-complete.pgarchive'
 python -B tools/rebuild.py --all --backup $backup --pg-bin $pg
 ```
 
-The backup contains the application schemas and data. PostgreSQL server settings, login roles, passwords, unrelated databases and local media stay outside it. Configure your own access permissions after a successful restore.
+Continue to [Check the result](#check-the-result). The backup contains the application schemas and data. PostgreSQL server settings, login roles, passwords, unrelated databases and local media stay outside it. For an optional offline preflight before restoring, use `python -B tools/rebuild.py --all --backup $backup --check`.
 
-## Route B · Build from the source pack
+## Build from the source pack
 
-Use this route to run the importer on another machine, examine the portable study inputs or repeat the comparison against SQLite. The source ZIP contains 26,354,988,323 bytes before compression. Allow that much workspace for extraction in addition to space for the archive, PostgreSQL data, indexes, temporary files and transaction log. `--scratch` selects an existing directory on a drive with enough free space. When omitted, the system temporary directory is used.
+For **route B**, use the assembled ZIP. This route runs the importer and compares the result directly with SQLite and JSON. The default extraction location is the system temporary directory. To change drives, append `--scratch 'D:\Work'` to the rebuild command and make sure that folder already exists.
 
 ```powershell
 npm ci --prefix pg
-$pack = 'D:\EDGEdb-backups\EDGEdb-full-inputs.zip'
-python -B tools/rebuild.py --all --archive $pack --scratch 'D:\Work' --pg-bin $pg
+$pack = '.local/recovery/EDGEdb-full-inputs.zip'
+python -B tools/rebuild.py --all --archive $pack --pg-bin $pg
 ```
 
 The loader checks the complete file list against the release fingerprint, checks every file digest, follows both catalog pointers and verifies both deep ledgers. It checks every input before opening a write transaction. The importer loads the tables, builds secondary indexes and commits. The verifier then compares the published data in a read-only transaction. Only the temporary extraction is removed.
 
-To keep the extracted sources for repeated use, run the following instead.
+To keep the extracted sources for repeated use, replace the rebuild command above with the two commands below after defining `$source`. Use a folder separate from an active study. If you have already extracted the pack, set `$source` to the directory containing `manifest.json`, `.local` and `planning` and run just the last command.
 
 ```powershell
 $source = 'D:\Work\EDGEdb-full-inputs'
@@ -99,7 +143,7 @@ The extraction destination must be new or empty. Add `--check` to either full re
 | P6 databases | 2 | Quest and scene resources, nodes, sockets, facts and callers |
 | P7 database | 1 | World sectors, blocks, descriptors, variants and node classes |
 | Structure databases | 73 | 315 tables totaling 102,088,837 rows |
-| Planning JSON files | 222 | Original documents, classifications, P5 motion, P6 joins and P8 observations |
+| Planning JSON files | 222 | Portable study documents, classifications, P5 motion, P6 joins and P8 observations |
 
 The public schema has 32 application tables. It includes one manifest row per structure table. Row totals include overlapping representations such as an import in the graph and its position in a ledger. They count physical database rows.
 
@@ -107,13 +151,37 @@ One retained impact study has a `.stage.sqlite` suffix. Its original SHA-256 ide
 
 ## Check the result
 
-The default report is `.local/recovery/verification.json`. Set `--output` to choose another JSON file. To verify a previously built database from the public inventory, run this from the same shell.
+Both routes run verification automatically. Stop if the command reports an error. After a successful run, inspect the default report in PowerShell. Use `--output` on the rebuild command to choose another JSON file.
+
+```powershell
+$report = Get-Content .local/recovery/verification.json -Raw | ConvertFrom-Json
+$report.ok
+$report.actual
+$report.identityChecks
+```
+
+Expect `True`, **347 tables**, **129,942,874 rows**, **73 structure schemas**, **315 structure tables** and **222 documents**. Every `flagged` count should be zero. Continue to [Open the explorer](#open-the-explorer).
+
+To recheck an existing database against the published inventory, run this command with the same connection settings.
 
 ```powershell
 python -B tools/verify_complete_database.py --reference pg/reference-tables.json --pg-bin $pg --output .local/recovery/verification.json
 ```
 
 A passing result requires matching schemas, table and column definitions, row counts, catalog splits, source identities, structure manifest entries and selected detailed data. The verifier compares projections for the classifications, document metadata, motion and animation joins, catalog metadata and P8 rows. It checks the large SQLite tables by schema and exact row counts. The input files themselves have full SHA-256 checksums. This is a logical database comparison. PostgreSQL storage pages, object IDs and load timestamps can differ.
+
+### Check every row
+
+For the strongest comparison, keep the same connection settings and run this additional read-only check on PostgreSQL 18. It reads all 129,942,874 rows and can use several minutes of CPU and temporary disk space.
+
+```powershell
+python -B tools/verify_complete_database.py --reference pg/reference-tables.json --all-rows --pg-bin $pg --output .local/recovery/all-rows.json
+$full = Get-Content .local/recovery/all-rows.json -Raw | ConvertFrom-Json
+$full.ok
+($full.tables | Where-Object { $_.rowChecksumMatches }).Count
+```
+
+Expect `True` and `347`. This compares the [published table checksums](../pg/row-checksums.json) with SHA-256 fingerprints of PostgreSQL's binary row values. The check includes repeated rows and distinguishes nulls from empty strings. It sorts row hashes in 256 groups so physical row order can vary. Only `edb_catalogs.imported_at`, `edb_documents.loaded_at` and `edb_struct_import.completed_at` are excluded because each import sets these timestamps. Use the tested PostgreSQL version and UTF-8 encoding when investigating a mismatch. The report names any tables with differing content.
 
 A preflight failure leaves PostgreSQL unchanged. An import error rolls back the transaction. A verification failure **after commit** leaves the target in place for inspection. Check the report, fix the source or configuration, and use a fresh destination for another import. Do not promote a failed verification.
 
@@ -127,24 +195,45 @@ On a newly populated, dedicated database, refresh PostgreSQL planner statistics 
 
 The ordinary database owner can see warnings about skipping shared PostgreSQL catalogs such as `pg_authid`. Those are expected. Check any warning that names an EDGEdb or study table.
 
-With the same connection variables, start the explorer. Install dependencies once if you restored from the backup.
+With the same connection variables, install the dependencies and start the explorer. Skip the first line if you already ran it for the source import.
 
 ```powershell
 npm ci --prefix pg
 node pg/api.mjs
 ```
 
-Open <http://127.0.0.1:8787/>. From another terminal in the repository root, run `node pg/test-core.mjs` and `node pg/test-api.mjs`. Texture previews remain optional and require the local game and runtime. Remove the password from the shell environment when finished with `Remove-Item Env:EDGEDB_PGPASSWORD`.
+Open **<http://127.0.0.1:8787/>**. Keep the server running. In a second terminal in the repository root, check the catalog and the web API.
+
+```powershell
+node pg/test-core.mjs
+node pg/test-api.mjs
+```
+
+For an optional browser test, install the repository's separate test dependencies and use an existing Google Chrome installation. Run this in the second terminal with the API still running. The test uses a temporary browser profile, searches for `q305`, opens a file, checks all 15 P8 labels through the table preview and expands a structure schema.
+
+```powershell
+npm ci
+node tools/check-recovery.cjs
+```
+
+Texture previews remain optional and require the local game and runtime. When finished, stop the server with Ctrl+C and clear the password in the first terminal with `Remove-Item Env:EDGEDB_PGPASSWORD`.
 
 ## Preserving the source
 
-Keep both private files with the corresponding Git commit. [The packer](../tools/pack_database.py) selects the ETL inputs from a complete, idle study directory. It excludes game archives, binaries, saves, the PostgreSQL cluster, logs, team records and generated HTML. Planning documents may contain private study details.
+Keep the assembled file with its matching tagged checkout and verification report. The public ZIP contains the portable inputs needed to reproduce the application tables. It omits raw owner quotations, save inventory fingerprints and local save details while preserving the recorded study outcomes. It also replaces personal Windows paths with a placeholder and zeros the device and file IDs in 582 exported source stamps.
+
+**Keep the original research workspace private.** The public ZIP is separate from the owner's original records, unredacted P8 inputs and game-validation receipts. Use the [offline P8 reproduction](P8_REPRODUCTION.md) to check the recorded result. For a new stock scan, follow [Build from a game folder](../README.md#build-from-a-game-folder).
+
+The following commands are for maintainers preparing an export from a separate, idle study copy. [The packer](../tools/pack_database.py) selects importer inputs and excludes game archives, binaries, saves, the PostgreSQL cluster, logs, team records and generated HTML. Planning documents can still contain personal details. Review the [redaction guide](REDACTION.md) before exporting.
 
 ```powershell
-python -B tools/sanitize_publication.py --planning 'D:\Research\EDGEdb\planning'
-python -B tools/pack_database.py create --source 'D:\Research\EDGEdb' --output 'D:\Backups\EDGEdb-full-inputs.zip'
+python -B tools/sanitize_publication.py --planning 'D:\Research\EDGEdb\planning' --public
 ```
 
 If the preview lists a change, review it and follow [the repair steps](REDACTION.md#1-preview-and-correct-the-recorded-path) before packing. Always use the portable inputs for the full release. Device and file IDs in an active game catalog are needed for local validation.
+
+```powershell
+python -B tools/pack_database.py create --source 'D:\Research\EDGEdb' --output 'D:\Backups\EDGEdb-full-inputs.zip'
+```
 
 The file-list fingerprint identifies a particular publication. A different study, even one with matching totals, needs its own reviewed inventory. Repacking identical input bytes preserves the file-list fingerprint even if ZIP metadata changes. The lower-level import options are documented in [the PostgreSQL guide](../pg/README.md).

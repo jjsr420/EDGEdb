@@ -79,7 +79,15 @@ unmapped events. This command compares the complete synthetic result with
 its original digest. To print that JSON to standard output, omit `--check`.
 Synthetic labels never enter the P8.4 report.
 
-## Working with the full private study
+## Public database recovery and the original study
+
+The [public recovery downloads](FULL_DATABASE.md) preserve the P8 findings used
+by PostgreSQL. The source ZIP contains portable importer inputs. The original
+owner records, unredacted observations and local save details remain private.
+Keep extracted release data in a separate directory from the checkout.
+Use `--public` in the checkout for both offline commands above. The database
+verifier [checks the P8 rows](FULL_DATABASE.md#check-the-result) as part of the
+full restore or import.
 
 The public fixture starts at the historical prediction rows. Its
 `sourceEvidence` paths identify the original studies. The public replay
@@ -89,7 +97,7 @@ The original prediction pack recorded EDGEcore hashes for
 schema prefix change to `edgedb.` changed both file digests while leaving the
 trace data identical. The fixture excludes those obsolete file pins.
 
-With a complete private study, use `python -B tools/p8_report.py --check`
+Only with the original private study, use `python -B tools/p8_report.py --check`
 to compare the unredacted report against four inputs in `planning/`.
 Omitting `--check` writes that private report. For a new private prediction
 pack, `python -B tools/p8_replay.py` rebuilds the pack, synthetic replay and

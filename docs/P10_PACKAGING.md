@@ -1,6 +1,6 @@
 # Phase 10.3 — Local Packaging, Migration & Rights Guide
 
-EDGEdb is a **local-only, read-only** indexing and query tool. No extracted game content, archives, saves, or private binaries are shipped.
+This Phase 10 guide covers the **local, read-only** indexing tool and synthetic demo. The [public recovery release](FULL_DATABASE.md) separately provides a PostgreSQL database and portable study inputs. Game installation archives, saves and private binaries stay outside both packages.
 
 ## Local Installation & Portable Demo
 

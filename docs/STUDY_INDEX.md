@@ -1,6 +1,6 @@
 # EDGEdb study index
 
-[Versions and provenance](TOOLCHAIN.md) · [P8 reproduction](P8_REPRODUCTION.md) · Script order (`RUN_ORDER.md`)
+[GitHub recovery guide](FULL_DATABASE.md) · [Versions and provenance](TOOLCHAIN.md) · [P8 reproduction](P8_REPRODUCTION.md) · [Script order](RUN_ORDER.md)
 
 The 149 entries below cover the original study guides. Public summaries replace personal experiment notes. Machine paths are examples. Paths shown in code for `planning/`, `.local/` and `artifacts/` require local outputs. Exact report checks may require the original working copies of the guides. Use the linked filenames to open a study. Search by subject, phase or filename. The original guides preserve the understanding at the time each was written. The project handoff and PostgreSQL notes cover different parts of the system.
 
@@ -11,6 +11,8 @@ The 149 entries below cover the original study guides. Public summaries replace 
 | [HANDOFF.md](../HANDOFF.md) | Rebuild options, evidence scope and recovery |
 | [CHECKPOINT.md](../CHECKPOINT.md) | Reference counts, source scope and verification |
 | [README.md](../README.md) | Getting started and verification |
+| [FULL_DATABASE.md](FULL_DATABASE.md) | Download the public backup or source ZIP, recreate all 347 PostgreSQL tables and open the explorer |
+| [REDACTION.md](REDACTION.md) | Protect original local studies and migrate older exports |
 | [ROADMAP.md](../ROADMAP.md) | Dependencies and exit criteria for each phase |
 | [pg/README.md](../pg/README.md) | PostgreSQL, data tables, API and optional preview |
 | [pg/UI_HANDOFF.md](../pg/UI_HANDOFF.md) | Later migration history, table names, classifications and UI verification |

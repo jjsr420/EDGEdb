@@ -144,6 +144,7 @@ class Inventory:
     schemas: set = field(default_factory=set)
     excluded: list = field(default_factory=list)
     redactions: dict = field(default_factory=dict)
+    row_checksums: dict = field(default_factory=dict)
 
     def detail(self, table, row):
         self.details[table][hashlib.sha256(canonical(row).encode()).digest()] += 1
@@ -424,19 +425,46 @@ def redaction_sql():
     """Report counts only, never a profile name or a device/file identifier."""
     profile = (r'(?<![a-z0-9_])[a-z]:[\\/]+(users|documents and settings)[\\/]+'
                r'(?!(public|default|default user|all users|%username%)([\\/]|"))[^\\/"]')
+    sensitive = r'"(ownerNote|verbatimOrder|savesBefore|savesAfter)"\s*:|\m(manual|quick|auto)save[-_ ]?[0-9]+'
     stamp = r'^\s*\[\s*[0-9]+\s*,\s*-?[0-9]+\s*,\s*0\s*,\s*0\s*\]\s*$'
     for table in (*STAMP_TABLES, *DOCUMENT_TABLES):
         if table in STAMP_TABLES:
             problem = f"stamp IS NULL OR stamp !~ '{stamp}'"
         else:
-            problem = f"{DOCUMENT_TABLES[table]}::text ~* '{profile}'"
+            problem = f"{DOCUMENT_TABLES[table]}::text ~* '{profile}|{sensitive}'"
         yield f"""SELECT $cmd$SELECT json_build_array('redaction','{table}',count(*),
                 count(*) FILTER (WHERE {problem})) FROM {table}$cmd$
             WHERE to_regclass('{table}') IS NOT NULL
             \\gexec"""
 
 
-def verification_sql():
+def row_checksum_sql(tables):
+    """Hash each binary record, including repeats, without relying on heap order."""
+    # Use 256 buckets so that no aggregate needs to hold a whole table. All
+    # identifiers come from the PostgreSQL catalog, quoted by format(%I).
+    return f"""
+        SET LOCAL work_mem = '64MB';
+        SELECT format($cmd$
+          WITH buckets AS (
+            SELECT get_byte(h,0) AS b, count(*) AS n,
+                   sha256(string_agg(h,''::bytea ORDER BY h)) AS d
+            FROM (SELECT sha256(record_send(ROW(%s))) AS h FROM %I.%I) AS sub
+            GROUP BY 1
+          )
+          SELECT json_build_array('checksum',%L,coalesce(sum(n),0),
+                   encode(sha256(coalesce(string_agg(d,''::bytea ORDER BY b),''::bytea)),'hex'))
+          FROM buckets
+        $cmd$, (SELECT string_agg(format('%I',a.attname),',' ORDER BY a.attnum)
+                FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+                  AND (n.nspname, c.relname, a.attname) NOT IN (
+                    ('public','edb_catalogs','imported_at'), ('public','edb_documents','loaded_at'),
+                    ('public','edb_struct_import','completed_at'))),
+                n.nspname, c.relname, n.nspname||'.'||c.relname)
+        {tables} ORDER BY n.nspname,c.relname
+        \\gexec"""
+
+
+def verification_sql(*, all_rows=False):
     # psql \gexec expands only SELECT statements. Identifiers from PostgreSQL's
     # catalog use format(%I), never string concatenation. Missing relations are
     # omitted here and reported individually during comparison.
@@ -476,6 +504,8 @@ def verification_sql():
     for table in TYPED:
         query(table, 'detail', ','.join(quote(k) for k, _ in columns['public', table]))
     chunks.extend(redaction_sql())
+    if all_rows:
+        chunks.append(row_checksum_sql(tables))
     chunks.append('COMMIT;')
     return '\n'.join(chunks) + '\n'
 
@@ -505,12 +535,16 @@ def parse_rows(raw):
                 inv.detail(name, row)
         elif tag == 'redaction':
             inv.redactions[name] = {'checked': row[0], 'flagged': row[1]}
+        elif tag == 'checksum':
+            require(name not in inv.row_checksums and len(row) == 2 and type(row[0]) is int
+                    and row[0] >= 0 and re.fullmatch('[0-9a-f]{64}', row[1]), 'Invalid table checksum')
+            inv.row_checksums[name] = row
         else:
             raise ValueError('Unexpected result from PostgreSQL')
     return inv
 
 
-def pg_inventory(pg_bin):
+def pg_inventory(pg_bin, *, all_rows=False):
     psql = 'psql.exe' if os.name == 'nt' else 'psql'
     if pg_bin is not None:
         psql = str(pg_bin / psql if pg_bin.is_dir() else pg_bin)
@@ -520,7 +554,7 @@ def pg_inventory(pg_bin):
         env[key] = env.get('EDGEDB_' + key, default)
     env.update(PGAPPNAME='edgedb-complete-verifier', PGCLIENTENCODING='UTF8', PGOPTIONS='-c default_transaction_read_only=on')
     result = subprocess.run([psql, '-X', '-qAt', '-w', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
-                            input=verification_sql().encode(), env=env, capture_output=True)
+                            input=verification_sql(all_rows=all_rows).encode(), env=env, capture_output=True)
     if result.returncode:
         diagnostic = result.stderr.decode('utf-8', 'replace')
         if env['PGPASSWORD']:
@@ -530,7 +564,7 @@ def pg_inventory(pg_bin):
     return parse_rows(result.stdout)
 
 
-def compare(source, pg, *, require_redaction=False):
+def compare(source, pg, *, require_redaction=False, checksums=None):
     errors = []
     tables = []
     for schema, table in sorted(source.counts.keys() | pg.counts.keys() | source.manifest.keys() | pg.manifest.keys()):
@@ -552,6 +586,12 @@ def compare(source, pg, *, require_redaction=False):
                 item['textFallback'] = True
             problems.append('column names, order or types')
         item['columns'] = len(observed)
+        if checksums is not None:
+            name = f'{schema}.{table}'
+            measured = pg.row_checksums.get(name)
+            item['rowChecksumMatches'] = bool(measured and measured[0] == expected and measured == checksums.get(name))
+            if not item['rowChecksumMatches']:
+                problems.append('row checksum')
         if schema == 'public':
             if table in source.split:
                 item['catalogs'] = dict(expected=source.split[table], actual=pg.split.get(table, {}))
@@ -589,13 +629,17 @@ def compare(source, pg, *, require_redaction=False):
                     structureRows=sum(n for (schema, _), n in inv.counts.items() if schema != 'public'),
                     documents=inv.counts.get(('public', 'edb_documents')))
 
+    if checksums is not None and set(checksums) != {f'{s}.{t}' for s, t in source.counts}:
+        errors.append('Row checksum inventory does not match the expected tables')
+    coverage = ('SHA-256 of every row, excluding three database load timestamps.' if checksums is not None else
+                'Large SQLite tables are checked by counts and schema, without a row-by-row content comparison.')
     return dict(schema='edgedb.complete-verification.1', ok=not errors, errors=errors, tables=tables,
                 expected=totals(source), actual=totals(pg), catalogIdentityMatches=catalog_match,
                 missingSchemas=sorted(source.schemas - pg.schemas), unexpectedSchemas=sorted(pg.schemas - source.schemas),
                 excludedSources=source.excluded, identityChecks=pg.redactions,
                 coverage='Exact table counts, catalog splits, columns, structure manifest, document names and byte '
                          'counts, classification projections, catalog metadata, P5/P6 join and P8 projected rows. '
-                         'Large SQLite tables are checked by counts and schema, without a row-by-row content comparison.')
+                         + coverage)
 
 
 def main(argv=None):
@@ -604,6 +648,8 @@ def main(argv=None):
     inputs.add_argument('--source', type=Path, help='Read .local and planning under this folder.')
     inputs.add_argument('--reference', type=Path, help='Check a restore against a published reference without SQLite files.')
     parser.add_argument('--save-reference', type=Path, help='Also export public counts, types and row digests from --source.')
+    parser.add_argument('--all-rows', action='store_true',
+                        help='Additionally checksum all application rows against pg/row-checksums.json (PostgreSQL 18).')
     parser.add_argument('--pg-bin', type=Path, help='PostgreSQL bin directory or psql executable. Defaults to PATH.')
     parser.add_argument('--output', type=Path, required=True, help='Verification manifest outside the input data folders.')
     args = parser.parse_args(argv)
@@ -630,7 +676,13 @@ def main(argv=None):
                 args.save_reference.parent.mkdir(exist_ok=True, parents=True)
                 args.save_reference.write_text(json.dumps(reference, indent=2) + '\n', encoding='utf-8')
         print(f'Checking PostgreSQL against {len(source.counts)} tables...', file=sys.stderr, flush=True)
-        report = compare(source, pg_inventory(args.pg_bin), require_redaction=True)
+        if args.all_rows:
+            print('Hashing every row. This can take several minutes.', file=sys.stderr, flush=True)
+        pg = pg_inventory(args.pg_bin, all_rows=args.all_rows)
+        checksums = read(ROOT / 'pg/row-checksums.json') if args.all_rows else None
+        if args.all_rows:
+            require(isinstance(checksums, dict) and len(checksums) == len(source.counts), 'Invalid checksum inventory')
+        report = compare(source, pg, require_redaction=True, checksums=checksums)
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         report = dict(schema='edgedb.complete-verification.1', ok=False, errors=[str(error)])
     # Keep a portable summary of the exact inputs used for this comparison.

@@ -4,8 +4,10 @@ The read-only HTTP API can serve a single stock catalog or both builds.
 Classifications, decoded scenes and quests, world data, and study results
 are additional imports.
 
-> The PostgreSQL database, `.local/` catalogs and `planning/` inputs are local data and are
-> not in this repository. See the top-level [README](../README.md).
+> For both stock builds and all historical tables, use the
+> [recovery-v1 downloads](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1)
+> and the [Windows setup guide](../docs/FULL_DATABASE.md). The Git checkout contains
+> code and checksums. The database files are GitHub release assets.
 >
 > Read [UI_HANDOFF.md](UI_HANDOFF.md) before changing the explorer, the static serving in
 > `api.mjs`, or `test-api.mjs`.
@@ -28,10 +30,23 @@ Use Node 24+ with built-in `node:sqlite`. Run `npm ci` in this folder for the lo
 
 ## Load the complete publication
 
-The [recovery guide](../docs/FULL_DATABASE.md) describes the verified backup and
-source archive workflows. From the repository root, use `python -B tools/rebuild.py
---all --source <unpacked-directory>` to verify all 304 inputs, load the database
-and check the result. Use a new target with no `public.edb_*` or `s_*` study tables.
+Use the `recovery-v1` checkout and [prepare a new PostgreSQL target](../docs/FULL_DATABASE.md#prepare-the-destination).
+Run these commands from the **repository root** with the guide's `$pg` and
+`EDGEDB_PG*` settings. Restoring the backup needs only Python and PostgreSQL.
+
+```powershell
+python -B tools/download_database.py --backup
+python -B tools/rebuild.py --all --backup .local/recovery/EDGEdb-complete.pgarchive --pg-bin $pg
+```
+
+When the [verification report](../docs/FULL_DATABASE.md#check-the-result) passes,
+[refresh statistics and start the explorer](../docs/FULL_DATABASE.md#open-the-explorer).
+The explorer uses Node.js 24 and the locked packages in this folder.
+
+To import all 304 SQLite and JSON inputs instead, choose [route B](../docs/FULL_DATABASE.md#choose-a-download).
+Use `--archive` on the downloader and `--all --archive .local/recovery/EDGEdb-full-inputs.zip`
+on the rebuild command. With an extracted pack, use `--all --source <unpacked-directory>`.
+Each route needs a new target with no `public.edb_*` or `s_*` study tables.
 
 The underlying `node etl.mjs --all` command in `pg/` reads both catalogs and
 ledgers, the P6 and P7 databases, classifications, planning documents, typed

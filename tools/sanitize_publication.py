@@ -1,4 +1,4 @@
-"""Remove identifying Windows profile prefixes from planning evidence.
+"""Remove local profile paths and optionally prepare the public study records.
 
 The default is a read-only preview. Only exact file-digest references to a
 changed document advance. Historical or unrelated pins stay as recorded.
@@ -14,7 +14,6 @@ import sys
 from tempfile import NamedTemporaryFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.pack_database import check_path, safe_base
 
 
 # Work on JSON bytes to preserve whitespace, line endings, escapes and key order.
@@ -25,6 +24,15 @@ PROFILE = re.compile(
 )
 PUBLIC = {b"public", b"default", b"default user", b"all users", b"%username%"}
 NESTED = Path("p4-r1-observations/p4-r1-lipsync-map-selector.json")
+_OBSERVATIONS = {
+    "p4-r1-atlas-observation.json", "p4-r1-lipsync-observation.json",
+    "p4-r1-material-sweep.json", "p4-r1-proxy-gates.json", NESTED.name,
+}
+_RELEASE_DOCS = _OBSERVATIONS | {
+    "owner-close-2026-12-23.json", "p4-r1-boundaries.json", "p4-r2-boundaries.json",
+    "p8-observation.json", "p8-exit.json",
+}
+_SAVE = re.compile(r"\b(?:manual|quick|auto)save[-_ ]?\d+(?:\s*\([^)]*\))?", re.I)
 
 
 def redact(data):
@@ -34,7 +42,100 @@ def redact(data):
     return PROFILE.sub(lambda m: m[0] if m["name"].lower() in PUBLIC else b"%USERPROFILE%", data)
 
 
+def _isolation(record):
+    # Keep the recorded comparison result, including any changes during play.
+    for key in ("savesBefore", "savesAfter"):
+        record.pop(key, None)
+    if "savesNote" in record:
+        record["savesNote"] = "Gameplay writes were recorded. Backup details were withheld."
+    for event in record.get("events", []):
+        tag = event.get("event")
+        if tag == "saves-snapshot-before":
+            event["detail"] = "Save metadata was recorded before launch."
+        elif tag == "saves-snapshot-after":
+            event["detail"] = "Save metadata was compared after the session."
+        elif tag == "save-loaded":
+            event["detail"] = "A local save was loaded."
+        elif tag == "verdict-received":
+            event["detail"] = "The visual verdict was recorded."
+        elif tag == "trigger-ignored":
+            event["detail"] = "The probe ignored an input outside the expected trigger sequence."
+
+
+def _observation(name, doc):
+    _isolation(doc)
+    if "ownerNote" in doc:
+        del doc["ownerNote"]
+        doc["visualSummary"] = "See the recorded visual verdict and technical findings."
+    if "save" in doc.get("subject", {}):
+        doc["subject"]["save"] = "Local save"
+    # Some reports paraphrased most of the verdict but kept short direct
+    # quotations. Retain the rest of the probe's measurements and scope.
+    if "lipsync" in name:
+        if "outcomeBasis" in doc:
+            doc["outcomeBasis"] = re.sub(
+                r"^Owner visual verdict \([^)]*\)", "Visual confirmation of facial animation for both subjects",
+                doc["outcomeBasis"])
+        if "reason" in doc:
+            doc["reason"] = re.sub(
+                r"The absent legacy request twin loaded and .*? \(owner verdict, labelled observed\)",
+                "The legacy request twin loaded and the visual check confirmed facial motion during dialogue",
+                doc["reason"])
+    if name == "p4-r1-proxy-gates.json":
+        if "clarification" in doc:
+            doc["clarification"] = re.sub(
+                r"^Owner tested multiple city .*?\. ", "The tested city gates blocked both movement and shots. ",
+                doc["clarification"])
+        if "reason" in doc:
+            doc["reason"] = re.sub(
+                r"and walked into them - .*?\. ", "and confirmed that collision blocked both shots and movement. ",
+                doc["reason"])
+
+
+def public_redact(name: str, data: bytes) -> bytes:
+    """Prepare one public JSON receipt without changing the original or unrelated projections."""
+    data = redact(data)
+    if name not in _RELEASE_DOCS:
+        return data
+    doc = json.loads(data)
+    if not isinstance(doc, dict):
+        raise ValueError("Invalid publication document")
+    original = json.dumps(doc, ensure_ascii=False, indent=2)
+    if name in _OBSERVATIONS:
+        _observation(name, doc)
+    elif name == "owner-close-2026-12-23.json":
+        if "verbatimOrder" in doc:
+            del doc["verbatimOrder"]
+            doc["decision"] = "The owner requested closure. This decision adds no new observational evidence."
+    elif name == "p4-r1-boundaries.json":
+        for experiment in doc.get("experiments", []):
+            amendment = experiment.get("amendment") or {}
+            if "reach" in amendment:
+                amendment["reach"] = _SAVE.sub("a local save", amendment["reach"])
+            report = experiment.get("postObservation") or {}
+            if "gate_decorative" in report.get("note", ""):
+                report["note"] = re.sub(r"\): .*?\. ", "): shots and movement were blocked. ",
+                                        report["note"], count=1)
+    elif name == "p4-r2-boundaries.json":
+        for entry in doc.get("shared", {}).get("declaredEnvironment", []):
+            if "restore" in entry:
+                entry["restore"] = re.sub(r"(?i)\b[a-z]:[/\\][^;\n]*backup[^;\n]*",
+                                          "the recorded backup location", entry["restore"])
+    elif name == "p8-observation.json":
+        _isolation(doc)
+    elif name == "p8-exit.json":
+        for check in doc.get("checks", []):
+            witness = check.get("witness")
+            if isinstance(witness, dict):
+                _isolation(witness)
+    updated = json.dumps(doc, ensure_ascii=False, indent=2)
+    if updated == original:
+        return data
+    return (updated + "\n").encode("utf-8")
+
+
 def documents(planning):
+    from tools.pack_database import check_path
     paths = sorted(planning.glob("*.json"))
     if not paths:
         raise ValueError("No planning documents")
@@ -55,11 +156,11 @@ def pin(data):
     return b'"' + sha256(data).hexdigest().encode("ascii") + b'"'
 
 
-def planned_changes(paths):
+def planned_changes(paths, *, public=False):
     changes = {}
     for path in paths:
         data = path.read_bytes()
-        result = redact(data)
+        result = public_redact(path.name, data) if public else redact(data)
         if data != result:
             changes[path] = (data, result)
     # Propagate only exact, quoted SHA-256 references. A digest from a different
@@ -89,6 +190,7 @@ def planned_changes(paths):
 
 
 def replace_bytes(path, old, new):
+    from tools.pack_database import check_path
     check_path(path)
     if path.read_bytes() != old:
         raise ValueError("Document changed during redaction")
@@ -108,10 +210,11 @@ def replace_bytes(path, old, new):
         tmp.unlink(missing_ok=True)
 
 
-def sanitize(planning, *, apply=False):
+def sanitize(planning, *, apply=False, public=False):
+    from tools.pack_database import safe_base
     planning = safe_base(planning)
     paths = documents(planning)
-    changes = planned_changes(paths)
+    changes = planned_changes(paths, public=public)
     if apply:
         done = []
         try:
@@ -130,10 +233,13 @@ def sanitize(planning, *, apply=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--planning", type=Path, required=True, help="Path to the planning directory")
+    parser.add_argument("--public", action="store_true",
+                        help="Also remove owner remarks and save details from known study records. "
+                             "Use on an export copy and review new records separately.")
     parser.add_argument("--apply", action="store_true", help="Apply changes after previewing them")
     args = parser.parse_args()
     try:
-        print(json.dumps(sanitize(args.planning, apply=args.apply), indent=2))
+        print(json.dumps(sanitize(args.planning, apply=args.apply, public=args.public), indent=2))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Sanitization failed ({type(exc).__name__}). Check the input tree and file access.\n")
 

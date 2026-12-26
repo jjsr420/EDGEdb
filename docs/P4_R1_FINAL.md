@@ -12,7 +12,7 @@ with a refined blocker. 7,357 resource rows closed by live observation. Open res
 |---|---|---|---:|---|
 | 1 | Lip-sync map selector (amended subject: Epistrophy scan scene) | **observed** | 5,599 | Owner visual (cab screen lip-sync) + memory movement pattern |
 | 2 | Material-override inheritance (amended subject: q003 area class-row props) | **observed** | 1,673 | Owner photo-mode sweep — no breakage across class-row props |
-| 3 | Mesh proxy substitution (amended subject: city gate/shutter families) | **observed** | 85 | Owner physical test — sparks on every impact, all gates solid |
+| 3 | Mesh proxy substitution (amended subject: city gate/shutter families) | **observed** | 85 | The tested gates blocked both movement and shots. Impacts produced sparks. |
 | 4 | Atlas slot selection | **observed** (via mapping) | 210 | Live runs strictly cleared two device families; the catalog usedBy index resolved the family to the elevator UI, whose panel had already rendered fine with the HD variants absent |
 
 Every outcome is keyed to a pinned session (build `3.0.5832351`, catalog `stock251`,

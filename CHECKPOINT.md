@@ -4,9 +4,11 @@
 
 ## Complete PostgreSQL publication
 
-The [full database](docs/FULL_DATABASE.md) covers 32 application tables in `public` and 315 structure tables in 73 study schemas. Those 347 tables contain 129,942,874 rows. The [release inventory](pg/reference-tables.json) covers each table, both catalog splits, and fingerprints of the projected evidence. The [release checksums](pg/publication.json) identify the matching private inputs.
+The [full database](docs/FULL_DATABASE.md) covers 32 application tables in `public` and 315 structure tables in 73 study schemas. Those **347 tables contain 129,942,874 rows**. The [release inventory](pg/reference-tables.json) covers each table, both catalog splits and fingerprints of the projected evidence.
 
-The release test verified the 304-file ZIP against a separately prepared input directory, built an empty PostgreSQL 18.3 database from those inputs and restored the backup to another empty database as a non-administrator owner. Both comparisons cover 315 structure manifest entries, eight detailed row projections and [six checks for identifying data](docs/REDACTION.md). Large tables are compared by schema and exact row counts. See [verification coverage](docs/FULL_DATABASE.md#check-the-result) for details.
+The [recovery-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) offers the backup in 26 parts or the 304-file input ZIP in 42 parts. The downloader checks the [individual parts](pg/release-assets.json) and [assembled files](pg/publication.json). The [setup guide](docs/FULL_DATABASE.md) covers a new PostgreSQL database and the web explorer.
+
+After either route, expect `ok` to be true in `.local/recovery/verification.json`. The verifier checks 315 structure manifest entries, eight detailed row projections and [six checks for identifying data](docs/REDACTION.md). Large tables are compared by schema and exact row counts. See [verification coverage](docs/FULL_DATABASE.md#check-the-result) for details.
 
 ## Reference counts
 
@@ -26,6 +28,8 @@ Compare counts and source digests across machines. Snapshot and generation ident
 The [P5/P6 join](docs/P6_ANIM_JOIN.md) records `joinComplete = true` after closing `P5.1-graph-ownership`, `P5.1-animset-population-coverage`, `P5.1-scene-anims-absent-in-stock` and `P6-indirect-scene-reachability`. The [P7 report](docs/P7_EXIT.md) depends on P6. Read the [P8 report](docs/P8_EXIT.md) together with its [reproduction notes](docs/P8_REPRODUCTION.md). Five checks passed for a single recorded observation. Fourteen predictions remain unobserved.
 
 ## Verify a rebuild
+
+For a full recovery, use the [PostgreSQL report](docs/FULL_DATABASE.md#check-the-result). The following steps apply to **new game-folder scans** with local SQLite catalogs.
 
 1. Run `python -B -m edgedb catalogs`. Verify the selected catalog has the inspection and edge counts above.
 2. Run `node pg/etl.mjs --core-only --catalog stock251 --check` for a 2.51 catalog, or substitute `stock25`. This checks local inputs without connecting to PostgreSQL.

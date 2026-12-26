@@ -294,7 +294,7 @@
           "jsonb"
         ]
       ],
-      "projectionSha256": "f138b0534c0172fd81f1abbf43b20e3eb92b340b9f56da8b5abfafc8619b765f"
+      "projectionSha256": "219f0f86e81f26416f12bb42cd30befc371828596dc6cdebfae4fc949808d22e"
     },
     {
       "schema": "public",

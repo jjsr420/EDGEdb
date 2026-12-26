@@ -14,6 +14,24 @@ from tools import verify_complete_database as verify
 
 
 class CompleteDatabaseVerification(unittest.TestCase):
+    def test_optional_row_check_catches_changed_values_at_same_count(self):
+        table = 'public.edb_names'
+        expected = {table: [3, 'a'*64]}
+        pg = verify.parse_rows(json.dumps(['checksum', table, 3, 'a'*64]).encode())
+        pg.counts['public', 'edb_names'] = 3
+        source = deepcopy(pg)
+        self.assertTrue(verify.compare(source, pg, checksums=expected)['ok'])
+        pg.row_checksums[table][1] = 'b'*64
+        self.assertTrue(verify.compare(source, pg)['ok'])
+        self.assertIn(table + ': row checksum', verify.compare(source, pg, checksums=expected)['errors'])
+        pg.row_checksums.clear()
+        self.assertFalse(verify.compare(source, pg, checksums=expected)['ok'])
+        self.assertNotIn('record_send', verify.verification_sql())
+        self.assertIn('record_send', verify.verification_sql(all_rows=True))
+        self.assertIn('ORDER BY h', verify.verification_sql(all_rows=True))
+        with self.assertRaises(ValueError):
+            verify.parse_rows(b'["checksum","public.edb_names",3,"bad"]')
+
     def test_integer_affinity_with_stored_json_does_not_change_sibling_types(self):
         db = sqlite3.connect(':memory:')
         self.addCleanup(db.close)

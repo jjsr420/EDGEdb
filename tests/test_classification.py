@@ -1,5 +1,6 @@
 """Portable classification rules, then optional read-only integration with the stock 2.51 receipt."""
 from collections import Counter
+from hashlib import sha256
 import json
 import unittest
 from unittest.mock import patch
@@ -17,6 +18,90 @@ CAT = 'stock251'
 
 
 class ClassificationRules(unittest.TestCase):
+    def test_visual_evidence_retains_the_source_field(self):
+        base = dict(reason='Observed probe result', session='test', outcome='observed', ownerVerdict='yes')
+        for name in ('p4-r1-atlas-observation', 'p4-r1-proxy-gates',
+                     'p4-r1-material-sweep', 'p4-r1-lipsync-observation'):
+            row = dict(studies=[name])
+            for note in ('ownerNote', 'visualSummary'):
+                with self.subTest(study=name, field=note):
+                    item = dict(base, **{note: 'Visual feedback'})
+                    proof = c.detail(row, {}, lambda _: dict(item, unused=True))['evidence'][name]
+                    self.assertEqual(proof, item)
+                    for key in item:
+                        partial = dict(item)
+                        del partial[key]
+                        with self.assertRaises(KeyError):
+                            c.detail(row, {}, lambda _: partial)
+            for invalid in ('', ' ', None, False):
+                with self.assertRaises(ValueError):
+                    c.detail(row, {}, lambda _: dict(base, visualSummary=invalid))
+
+    def test_public_summary_requires_matching_evidence_digest(self):
+        name = 'p4-r1-material-sweep'
+        row = dict(studies=[name])
+        base = dict(reason='Probe', session='test', outcome='observed', ownerVerdict='yes')
+        historical = json.dumps(dict(base, ownerNote='Witness note')).encode()
+        published = json.dumps(dict(base, visualSummary='Public summary')).encode()
+        def pinned(payload):
+            return dict(sources={name: dict(sha256=sha256(payload).hexdigest())})
+        with patch.object(c, 'PLAN') as plan:
+            (plan / (name + '.json')).read_bytes.return_value = published
+            with self.assertRaisesRegex(ValueError, 'evidence changed'):
+                c.detail(row, pinned(historical))
+            proof = c.detail(row, pinned(published))['evidence'][name]
+            self.assertEqual(proof, json.loads(published))
+
+    def test_public_revision_requires_the_exact_named_pair(self):
+        name = 'p4-r1-material-sweep'
+        base = dict(reason='Probe', session='test', outcome='observed', ownerVerdict='yes')
+        historical = json.dumps(dict(base, ownerNote='Witness note')).encode()
+        published = json.dumps(dict(base, visualSummary='Public summary')).encode()
+        original = sha256(historical).hexdigest()
+        current = sha256(published).hexdigest()
+        row = dict(studies=[name], key=FACE, path=None, pathBasis='test', flags=['handled'], reason='Probe')
+        data = dict(sources={name: dict(sha256=original)})
+        pair = (original, current, 'redacted-public-copy')
+        with patch.dict(c._PUBLIC_SOURCES, {name: pair}, clear=True), patch.object(c, 'PLAN') as plan:
+            read = (plan / (name + '.json')).read_bytes
+            read.return_value = published
+            result = c.detail(row, data)
+            self.assertEqual(result['evidence'][name], json.loads(published))
+            self.assertEqual(result['evidenceProvenance'][name], dict(
+                edition=pair[2], historicalSha256=original, publicSha256=current))
+            self.assertEqual(data['sources'][name]['sha256'], original)
+            text = c.report(dict(total=1, scope='Fixture', matches=[result]))
+            for phrase in (original, current, pair[2]):
+                self.assertIn(phrase, text)
+            for other, digest in ((name, '0'*64), ('p4-r1-proxy-gates', original)):
+                with self.assertRaisesRegex(ValueError, 'evidence changed'):
+                    c._source(other, digest)
+            # An earlier cache hit must never admit a different file.
+            read.return_value = published + b'\n'
+            with self.assertRaisesRegex(ValueError, 'evidence changed'):
+                c.detail(row, data)
+            read.return_value = historical
+            result = c.detail(row, data)
+            self.assertNotIn('evidenceProvenance', result)
+            self.assertEqual(result['evidence'][name], json.loads(historical))
+
+    def test_published_study_digests_and_representative_details(self):
+        if not c.OUT.is_file():
+            self.skipTest('Requires the classification overlay and planning receipts')
+        data = json.loads(c.OUT.read_bytes())
+        if not all((c.PLAN / (name+'.json')).is_file() for name in data['sources']):
+            self.skipTest('Requires the complete set of planning receipts')
+        public = {}
+        for name, receipt in data['sources'].items():
+            c._source(name, receipt['sha256'], public)
+        rows = data['resources'] + data['records']
+        for name in public:
+            row = next(r for r in rows if name in r['studies'])
+            result = c.detail(row, data)
+            self.assertEqual(set(result['evidence']), set(row['studies']))
+            self.assertEqual(result['evidenceProvenance'],
+                             {study: public[study] for study in row['studies'] if study in public})
+
     def test_precedence_and_review(self):
         cases = [
             ([], False, 'unexplained', 'unexplained'),

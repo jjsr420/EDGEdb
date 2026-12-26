@@ -6,7 +6,7 @@ This is the dependency order reconstructed from the current source, saved inputs
 
 | Goal | Shortest path |
 |---|---|
-| Recreate all 347 application tables | [Complete rebuild guide](FULL_DATABASE.md) using `tools/rebuild.py --all` with one private backup or input pack |
+| Recreate all 347 application tables | [Follow the complete rebuild guide](FULL_DATABASE.md) to download the [recovery-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) with `tools/download_database.py` and restore or import it with `tools/rebuild.py --all` |
 | Migrate older research data | [Repair recorded account paths and exported device IDs](REDACTION.md) before packaging or importing |
 | Explore existing local data | `python.exe -B -m edgedb catalogs` then `python.exe -B -m edgedb serve --port 8765` |
 | Build the core SQLite database | Steps 1 and 2 for each required build |

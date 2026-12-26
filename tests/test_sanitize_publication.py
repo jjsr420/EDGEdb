@@ -9,6 +9,87 @@ from unittest.mock import patch
 from tools import sanitize_publication as scrub
 
 
+class PublicPublication(unittest.TestCase):
+    def publish(self, name, doc):
+        data = (json.dumps(doc) + "\n").encode()
+        clean = scrub.public_redact(name, data)
+        self.assertEqual(clean, scrub.public_redact(name, clean))
+        self.assertNotIn(b"private-marker", clean)
+        return json.loads(clean)
+
+    def test_directive_is_not_new_evidence(self):
+        out = self.publish("owner-close-2026-12-23.json", {
+            "verbatimOrder": ["private-marker"], "scope": {"openRecordsAtClose": 3},
+            "runtimeClaimsMade": False})
+        self.assertNotIn("verbatimOrder", out)
+        self.assertIn("requested closure", out["decision"])
+        self.assertIn("no new", out["decision"])
+        self.assertFalse(out["runtimeClaimsMade"])
+        self.assertEqual(out["scope"], {"openRecordsAtClose": 3})
+
+    def test_observation_notes_slot_and_event_repeats(self):
+        events = ["trigger-ignored", "verdict-received", "saves-snapshot-before",
+                  "saves-snapshot-after", "save-loaded"]
+        for name in ("p4-r1-lipsync-observation.json", "p4-r1-atlas-observation.json",
+                     "p4-r1-material-sweep.json", "p4-r1-proxy-gates.json"):
+            with self.subTest(name=name):
+                doc = {"subject": {"save": "private-marker", "scene": "scene"},
+                       "ownerNote": "private-marker", "ownerVerdict": "observed",
+                       "savesNote": "private-marker", "savesUnchanged": False,
+                       "events": [{"event": tag, "detail": "private-marker"} for tag in events]
+                                 + [{"event": "scan", "detail": "technical count"}]}
+                clean = self.publish(name, doc)
+                self.assertNotIn("ownerNote", clean)
+                self.assertEqual(clean["ownerVerdict"], "observed")
+                self.assertFalse(clean["savesUnchanged"])
+                self.assertEqual(clean["events"][-1], doc["events"][-1])
+                self.assertEqual(clean["subject"]["scene"], "scene")
+
+    def test_p8_nested_witness_and_projection(self):
+        witness = {"savesBefore": {"count": 5, "digest": "private-marker"},
+                   "savesAfter": {"count": 5, "digest": "private-marker"},
+                   "savesUnchanged": True, "sessionId": "experiment"}
+        expected = {"savesUnchanged": True, "sessionId": "experiment"}
+        self.assertEqual(self.publish("p8-observation.json", witness), expected)
+        exit_doc = {"checks": [{"witness": witness}, {"witness": [{"k": "technical"}]}],
+                    "predictions": [{"id": "example", "label": "unobserved", "sessionId": None}],
+                    "allChecksPassed": True}
+        cleaned = self.publish("p8-exit.json", exit_doc)
+        self.assertEqual(cleaned["checks"][0]["witness"], expected)
+        self.assertEqual(cleaned["checks"][1], exit_doc["checks"][1])
+        self.assertEqual(cleaned["predictions"], exit_doc["predictions"])
+        self.assertTrue(cleaned["allChecksPassed"])
+
+    def test_partial_verdict_repeats_leave_the_technical_scope(self):
+        proxy = self.publish("p4-r1-proxy-gates.json", {
+            "reason": "Surveyed gates and walked into them - private-marker. Scope unchanged.",
+            "clarification": "Owner tested multiple city gates: private-marker. Controls kept."})
+        self.assertTrue(proxy["reason"].endswith("Scope unchanged."))
+        self.assertTrue(proxy["clarification"].endswith("Controls kept."))
+        lips = self.publish("p4-r1-lipsync-observation.json", {
+            "reason": "The absent legacy request twin loaded and private-marker "
+                      "(owner verdict, labelled observed); original controls.",
+            "outcomeBasis": "Owner visual verdict (private-marker) + positive control"})
+        self.assertTrue(lips["reason"].endswith("original controls."))
+        self.assertTrue(lips["outcomeBasis"].endswith("+ positive control"))
+        boundaries = self.publish("p4-r1-boundaries.json", {"experiments": [
+            {"postObservation": {"note": "Tested gates (gate_decorative): private-marker. Technical scope."}}]})
+        self.assertTrue(boundaries["experiments"][0]["postObservation"]["note"].endswith("Technical scope."))
+
+    def test_directories_and_slots_do_not_identify_installations(self):
+        clean = self.publish("p4-r1-boundaries.json", {"experiments": [
+            {"amendment": {"reach": "Load ManualSave-000 (private-marker) and run the scan."}}]})
+        self.assertEqual(clean["experiments"][0]["amendment"]["reach"], "Load a local save and run the scan.")
+        clean = self.publish("p4-r2-boundaries.json", {"shared": {"declaredEnvironment": [
+            {"name": "overlay", "restore": "Restore from F:/test/private-marker-backup/"}]}})
+        self.assertEqual(clean["shared"]["declaredEnvironment"][0]["name"], "overlay")
+
+    def test_unmodified_bytes_preserved(self):
+        raw = b'{"key": "ep1\\\\users\\\\sample", "n": 18446744073709551615}\r\n'
+        for name in ("classifications.json", "p6-anim-join.json", "p8-exit.json", "stock251.json"):
+            self.assertEqual(scrub.public_redact(name, raw), raw)
+
+
 class ProfileRedaction(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
@@ -73,6 +154,25 @@ class ProfileRedaction(unittest.TestCase):
         self.assertEqual(json.loads(source.read_bytes()),
                          {"actual": digest(self.subject), "historical": "d"*64})
         self.assertEqual(json.loads(report.read_bytes()), {"source": digest(source), "approval": True})
+
+    def test_export_copy_preview_and_apply(self):
+        witness = self.plan / "p8-observation.json"
+        data = {"savesBefore": {"digest": "private-marker"}, "savesUnchanged": True}
+        original = json.dumps(data).encode()
+        witness.write_bytes(original)
+        reference = self.plan / "study.json"
+        reference.write_text(json.dumps({"source": sha256(original).hexdigest()}))
+        self.assertNotIn("planning/p8-observation.json", scrub.sanitize(self.plan)["changed"])
+        preview = scrub.sanitize(self.plan, public=True)
+        self.assertEqual(preview["checked"], 3)
+        self.assertEqual(len(preview["changed"]), 3)
+        self.assertEqual(witness.read_bytes(), original)
+        self.assertNotIn("private-marker", str(preview))
+        actual = scrub.sanitize(self.plan, public=True, apply=True)
+        self.assertEqual(actual["changed"], preview["changed"])
+        self.assertEqual(json.loads(witness.read_bytes()), {"savesUnchanged": True})
+        self.assertEqual(json.loads(reference.read_bytes())["source"], sha256(witness.read_bytes()).hexdigest())
+        self.assertEqual(scrub.sanitize(self.plan, public=True)["changed"], [])
 
     def test_recovers_preceding_edits_on_write_failure(self):
         other = self.plan / "second.json"

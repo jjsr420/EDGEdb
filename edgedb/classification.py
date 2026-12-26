@@ -66,17 +66,81 @@ def brief(catalog,snapshot,key):
     if view and key in view[1]:return brief_row(view[1][key])
 
 
+# Exact historical overlay SHA-256, verified public file SHA-256 and edition.
+# Ten files changed only their schema prefix. Five public receipts also omit
+# private observations or local details. Never normalize arbitrary input bytes.
+_PUBLIC_SOURCES = {
+    'lipsync-twins': (
+        'aeeb9a3f61944cd44657977af09c58484a810532ac973cf7e3af959bfa3f1ef6',
+        'ff01ec88de6bc10fdb56226b915d06cdc7aed877e12a5f39260690060388e5cc', 'schema-prefix-rename'),
+    'owner-close-2026-12-23': (
+        '8b3aedb6e9c6024db036721988666f3772a6faee0876918de9e1a6ac7419d4ea',
+        '18edec77216f4045dbe2670f432737a2fda069b558af9c92cc3d0ffb25b8e0be', 'redacted-public-copy'),
+    'p4-r1-atlas-consumers': (
+        'd1d6f993adb21905744daed3400d94307d590791e92f53dddfdff0d8dce0268b',
+        'cb03f72922fbd3003212485f757c22e4a6e3d89910ae51c4b0172c02501ffbc7', 'schema-prefix-rename'),
+    'p4-r1-atlas-observation': (
+        '0103db85c6986a13eeb6ba0bc6712f6dc66a9e5bb8acef1332d7cd30b3fdfb71',
+        '769d914340d49bb969095c1dd6fdf26d12de4597b497c309418d6b55edea8bb0', 'redacted-public-copy'),
+    'p4-r1-lipsync-observation': (
+        'acf61d9f846143499ec14ec8d3b69bbf70e9c7f75b8d2620ec11c329ab66ba1f',
+        'f2ab61287d434601b13831b3bb748f2742b3c51ed3efa4477cce1678d67329fa', 'redacted-public-copy'),
+    'p4-r1-material-sweep': (
+        '39a4ae506dc1239f6516824e7d8016e3916641caab3b83b3e5174b16fe2c9fa4',
+        '3077d829864664af8884ee45d6939c51e463985496c46d7beee9bdc883467a47', 'redacted-public-copy'),
+    'p4-r1-proxy-gates': (
+        'd7c14b3ddc4845de5193d511e47de7863f39b14a95ad92ab52edc0eacabaad77',
+        '828c73241809546f0876fd63ed8b5dc75fe2eb320ebb74145e760494ffb91fb7', 'redacted-public-copy'),
+    'trace-anims-selection': (
+        'a7bbf31565a2d839b19bb92dee34901d228014b0dd6193f8ce40687bea7f947c',
+        '687de7917b95369000e174fb1e70fd5634f3fabf3debb322254475df6186b04b', 'schema-prefix-rename'),
+    'trace-appearances': (
+        '7182fcc058a72eeed23ca8ae7de733e360e3e6a50df903cf0255f300a91e7ca9',
+        '00618d3fb4338e5c5cbf9679a2fe3b61c223a8b35d2f41252de54cb918897105', 'schema-prefix-rename'),
+    'trace-cache-refs': (
+        'e47e1dc6653a68e89cff66c24ecb11b580367a4565d0d19ebceee6710a8d0fb1',
+        '383d0ef7daadd3b0c2f3f6856d86deba587747ea2a5942882df8f3a1e025d7d5', 'schema-prefix-rename'),
+    'trace-inkatlas': (
+        'ef0fe2cbce69c8480435a4746bd34bd4e54e2fafb45a440e9d96d2e4276bf6c4',
+        '36f1b0be039526f3d34e4c66d91a2acd571b0fc9254f63730ade9c62ee624a94', 'schema-prefix-rename'),
+    'trace-mesh-proxies': (
+        '31b64b0f9a20b025e93be3a86dffb375516075644c6d9c079135c3b1d8c13d3a',
+        '801132e348fd03be3451550fe0355670e47657beb6880c1c86dd855bbf84ebef', 'schema-prefix-rename'),
+    'trace-parent-materials': (
+        'd080b2ada048bc1d36aea16aef11458a6e21aa095e0c97a1c5df9af2f77daf80',
+        '5b6b049794c8dcc6900773baa2fee3d5b93630dbe7736c1fa3d25376072ba174', 'schema-prefix-rename'),
+    'trace-remaining': (
+        'c3a00d82835faba3593701e319c196539cfc88a1ffffbdbe03c69d47eb5a3e4e',
+        '5f2e8fbe423f58d6b455e03c43a8b109a9ddaca06dbdb0bcbc8c63859ecef6f5', 'schema-prefix-rename'),
+    'trace-widgetdeps': (
+        'd93fb09f5cac6f66d022097a7988ca26eca72a286fdeedf9154cc2490cc51c52',
+        '3bd13597edd0b4288e37cd964a587616388a87cd58f46d04bd106877c1a74a5d', 'schema-prefix-rename'),
+}
+
+
 @lru_cache(7)
-def _source(name,digest):
-    payload=(PLAN/(name+'.json')).read_bytes()
-    if sha256(payload).hexdigest()!=digest:raise ValueError('Classification evidence changed. Rebuild the overlay.')
+def _parse_source(payload):
     return json.loads(payload)
+
+
+def _source(name,digest,provenance=None):
+    # Cache only parsing. A previously valid path can be overwritten in place.
+    payload=(PLAN/(name+'.json')).read_bytes()
+    actual=sha256(payload).hexdigest()
+    if actual!=digest:
+        public=_PUBLIC_SOURCES.get(name)
+        if not public or public[:2]!=(digest,actual):
+            raise ValueError('Classification evidence changed. Rebuild the overlay.')
+        if provenance is not None:
+            provenance[name]=dict(edition=public[2],historicalSha256=digest,publicSha256=actual)
+    return _parse_source(payload)
 
 
 def detail(row,data,source=None):
     """One self-contained record, with the names and edge data needed to decode the route."""
+    provenance={}
     if source is None:
-        def source(name):return _source(name,data['sources'][name]['sha256'])
+        def source(name):return _source(name,data['sources'][name]['sha256'],provenance)
     proof={}
     for name in row['studies']:
         item=source(name)
@@ -105,16 +169,17 @@ def detail(row,data,source=None):
             proof[name]=next(x for x in item['records'] if x['id']==row['id'])
         elif name=='p4-r1-atlas-consumers':
             proof[name]={k:item[k] for k in ('reason','consumerTitles') if k in item}
-        elif name=='p4-r1-atlas-observation':
-            proof[name]={k:item[k] for k in ('reason','session','outcome','ownerVerdict','ownerNote')}
-        elif name=='p4-r1-proxy-gates':
-            proof[name]={k:item[k] for k in ('reason','session','outcome','ownerVerdict','ownerNote')}
-        elif name=='p4-r1-material-sweep':
-            proof[name]={k:item[k] for k in ('reason','session','outcome','ownerVerdict','ownerNote')}
-        elif name=='p4-r1-lipsync-observation':
-            proof[name]={k:item[k] for k in ('reason','session','outcome','ownerVerdict','ownerNote')}
+        elif name in ('p4-r1-atlas-observation','p4-r1-proxy-gates',
+                      'p4-r1-material-sweep','p4-r1-lipsync-observation'):
+            # Keep a publication summary distinct from the original witness's words.
+            note='ownerNote' if 'ownerNote' in item else 'visualSummary'
+            proof[name]={k:item[k] for k in ('reason','session','outcome','ownerVerdict',note)}
+            if note=='visualSummary' and not (isinstance(item[note],str) and item[note].strip()):
+                raise ValueError('Invalid visual summary in classification evidence')
         else:proof[name]=item['byID'][row['key']]
-    return dict(row,evidence=proof)
+    result=dict(row,evidence=proof)
+    if provenance:result['evidenceProvenance']=provenance
+    return result
 
 
 def search(path,catalog,*,q='',key='',flag='',kind='',group='resources',review='',limit=40,offset=0):
@@ -166,6 +231,9 @@ def report(result):
                       ' · '.join(LABELS[k] for k in r['flags']),r['reason']])
         if r.get('owner'):lines.append('Owner · '+r['owner'])
         if r.get('field'):lines.append('Field · '+r['field'])
+        for name,pin in r.get('evidenceProvenance',{}).items():
+            lines.append(f"Public evidence · {name} · {pin['edition']} · "
+                         f"public SHA-256 {pin['publicSha256']} · historical SHA-256 {pin['historicalSha256']}")
         trace=r.get('evidence',{}).get('classify-imports')
         if trace:
             lines+=['','Source chain']+['- '+(trace['owners'].get(src) or src) for _,src,_ in trace['route']]

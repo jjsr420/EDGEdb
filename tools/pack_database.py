@@ -1,4 +1,4 @@
-"""Move the private inputs consumed by pg/etl.mjs. Never publish the archive."""
+"""Pack or check ETL inputs. Keep local research exports separate from reviewed public releases."""
 import argparse
 from contextlib import closing
 from hashlib import sha256
@@ -192,7 +192,7 @@ def create(source, output):
         raise ValueError("Identifying Windows profile path detected. Preview tools/sanitize_publication.py "
                          "--planning <path> and rerun it with --apply before packing. See docs/REDACTION.md.")
     total = sum(stamp[2] for stamp in stamps.values())
-    print(f"Packing {len(names)} files, {total:,} bytes. Private data. Do not publish.", file=sys.stderr, flush=True)
+    print(f"Packing {len(names)} files, {total:,} bytes. Local study exports need privacy review.", file=sys.stderr, flush=True)
     start = time.monotonic()
     with TemporaryDirectory(prefix=".private-pack-", dir=output.parent) as work:
         temp = Path(work) / "payload.zip"

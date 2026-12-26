@@ -2,13 +2,16 @@
 
 [Full database setup](FULL_DATABASE.md) · [Inputs and versions](TOOLCHAIN.md) · [Release inventory](../pg/reference-tables.json)
 
-A new installation needs the study results. It never needs the original Windows account, the original save directory or the original disk and file IDs. For a current recovery kit, use [the normal restore or rebuild](FULL_DATABASE.md). The changes below are already included. Use this guide when migrating an older kit, correcting local paths or preparing a new export.
+For a new installation, [download the recovery-v1 release and restore or rebuild](FULL_DATABASE.md). The public files preserve the recorded study outcomes and omit local Windows account paths, device and file IDs, raw owner quotations, save inventory fingerprints and local save details. You do not need the original research workspace.
+
+Use this guide when migrating an older kit, correcting local paths or preparing a new export. **Keep the original studies, earlier backups and unreviewed exports private.** Work on a separate copy. A PostgreSQL dump made from earlier inputs retains the earlier data.
 
 ## What changed
 
 | Location | Fix | What stays intact |
 | --- | --- | --- |
-| `planning/p4-r1-lipsync-observation.json` and the original nested copy at `planning/p4-r1-observations/p4-r1-lipsync-map-selector.json` | Replace the Windows account prefix in `savesNote` with `%USERPROFILE%`. Only the first file is an input to PostgreSQL. | The backup note, observation, verdict and session evidence |
+| `planning/p4-r1-lipsync-observation.json` and the original nested copy at `planning/p4-r1-observations/p4-r1-lipsync-map-selector.json` | Remove local save details. Use `%USERPROFILE%` for a retained generic profile path. Only the first file is an input to PostgreSQL. | The observation, verdict and session evidence |
+| Planning documents, embedded classification proofs and P8 records | Remove original freeform owner quotations, local save details and fingerprints of save inventories from export copies. Check nested copies as well as the source document. | Recorded verdicts, labels, evidence scope and save comparison outcomes |
 | Both stock catalogs, `sources.stamp` | Set the last two elements of each exported four-integer stamp to zero | File size, modification time, file hashes and stock identity |
 | `repair-payloads.sqlite` → `done`, `source-files.sqlite` → `files`, `source-integrity.sqlite` → `checks` | Apply the same rule in the export copies | Study rows, comparisons, paths relative to the game and recorded results |
 | Live probes, scripts and generated reports | Resolve the current user's directory at runtime. Use a placeholder in stored notes. | The original game and save files remain untouched. No probe is required to restore the database. |
@@ -16,6 +19,8 @@ A new installation needs the study results. It never needs the original Windows 
 The release covers 582 stamp rows across five SQLite inputs. The packer creates disposable copies and checks for residual identifiers in old SQLite pages. Compaction can change file sizes and checksums. The working catalogs must retain their actual receipts for local file-change detection. Keep the portable files separate from an active game scan.
 
 ## I have the previous source ZIP
+
+To recreate the public database, [download the current source ZIP](FULL_DATABASE.md#choose-a-download) and use a new target. The steps below are for maintaining a separate copy of older research data. Correcting a path alone cannot establish that a local export matches the reviewed release.
 
 Use PowerShell 7 in the updated repository root. These examples assume `D:\Work` exists and has room for extraction, repacking and temporary copies. Choose new output paths. Use the Python and Node versions in [the toolchain](TOOLCHAIN.md).
 
@@ -26,17 +31,21 @@ $new = 'D:\Work\EDGEdb-full-inputs.zip'
 python -B tools/pack_database.py extract --archive $old --destination $study
 ```
 
-If you have the existing research directory instead, set `$study` to its root, containing `planning` and `.local`. Close study writers. Skip extraction.
+If you have the existing research directory instead, close study writers and make a separate working copy. Set `$study` to that copy's root, containing `planning` and `.local`. Skip extraction.
 
 ### 1. Preview and correct the recorded path
 
 ```powershell
-python -B tools/sanitize_publication.py --planning "$study\planning"
-python -B tools/sanitize_publication.py --planning "$study\planning" --apply
-python -B tools/sanitize_publication.py --planning "$study\planning"
+python -B tools/sanitize_publication.py --planning "$study\planning" --public
+python -B tools/sanitize_publication.py --planning "$study\planning" --public --apply
+python -B tools/sanitize_publication.py --planning "$study\planning" --public
 ```
 
-The first run lists affected files without printing their contents. The second rewrites the matching prefixes and exact references to changed JSON file digests. Unrelated historical pins remain unchanged. The last run should give `"changed": []`. The tool covers top-level planning JSON, the known nested observation and the two catalog pointers. It does not scan the entire computer.
+The first run lists affected files without printing their contents. Review that list before running the second command, which applies changes and updates exact references to changed JSON file digests. Unrelated historical pins remain unchanged. The last run should give `"changed": []`. The tool covers top-level planning JSON, the known nested observation and the two catalog pointers.
+
+Use `--public` on the export copy. It removes quoted instructions and observation notes, save slot numbers, save inventory fingerprints and the repeated details in event logs and P8 witnesses. It preserves technical outcomes, controls and predictions. Without `--public` the tool only corrects profile paths and matching digest references. Review any other free text, nested evidence and new studies separately before sharing.
+
+The older Python classification viewer also checks individual study hashes. In the release, 11 of 26 sources match the historical hash directly. Ten use the renamed schema prefix, and five are redacted copies. For those 15 studies the [reader](../edgedb/classification.py) checks the exact study name and both hashes. A detail result identifies the revision under `evidenceProvenance`. If the reader reports changed evidence, restore the document and overlay from the matching ZIP. Keep the original study hashes in `classifications.json`. The PostgreSQL import uses the complete input manifest.
 
 ### 2. Repack and verify
 
@@ -62,7 +71,7 @@ $report.actual
 $report.identityChecks
 ```
 
-Expect `ok` to be true and every `flagged` count to be zero. The verifier checks Windows profile paths in 222 planning documents and 27,554 classification evidence rows. It also checks the following stamp columns.
+Expect `ok` to be true and every `flagged` count to be zero. The verifier checks 222 planning documents and 27,554 classification evidence rows for Windows profile paths, numbered save slots and the fields `ownerNote`, `verbatimOrder`, `savesBefore` and `savesAfter`. It also checks the following stamp columns.
 
 | PostgreSQL table | Rows checked |
 | --- | ---: |
@@ -75,7 +84,7 @@ The checks look for specific known patterns. Review any newly written free-text 
 
 ## I have a previous PostgreSQL database or backup
 
-A correction to the ZIP does not update a database or backup made earlier. The quickest migration uses the new `EDGEdb-complete.pgarchive` with its matching checkout. A previous backup fails the new checksum check by design. If only the older backup is available, obtain the matching redacted kit before using `--backup`. A new database can also be built with the corrected ZIP above. Do not replace the expected digest with the digest of an old file.
+A correction to the ZIP does not update a database or backup made earlier. Use the `recovery-v1` checkout and run `python -B tools/download_database.py --backup` for the matching `EDGEdb-complete.pgarchive`. [Restore it to an empty database](FULL_DATABASE.md#prepare-the-destination). A previous backup fails the new checksum check by design. Keep the expected digest unchanged.
 
 To inspect an existing dedicated target, set the connection variables for that target and use a new report path. This comparison is read-only.
 
@@ -101,4 +110,4 @@ rg --hidden --no-ignore --files-with-matches --ignore-case --fixed-strings -e $e
 * **Passwords.** Use `$env:EDGEDB_PGPASSWORD = Read-Host 'PostgreSQL password' -MaskInput` in PowerShell 7. Clear it after use with `Remove-Item Env:EDGEDB_PGPASSWORD`. Exclude shell transcripts and connection files from exports.
 * **Saved evidence.** The P8 session IDs, checked outcomes and save comparison results support the historical study. Redacting the profile path does not require a new game session. Do not replace those results with synthetic observations.
 
-The repository contains the tools and reference fingerprints. The recovery archives are distributed separately. Keep the source ZIP, database backup, matching code, verification reports and checksum list together.
+The [recovery-v1 release](https://github.com/jjsr420/EDGEdb/releases/tag/recovery-v1) provides the public files. Keep your chosen download, tagged checkout, verification report and [checksums](../pg/publication.json) together. A newly generated local archive still needs its own privacy review.
